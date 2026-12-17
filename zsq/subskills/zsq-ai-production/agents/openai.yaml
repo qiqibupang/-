@@ -1,0 +1,6 @@
+interface:
+  display_name: "AI 制作统筹"
+  short_description: "统筹剧本、分镜、提示词、素材、生成和审片，按指定阶段交付。"
+  default_prompt: "请用 $zsq-ai-production 处理当前请求，遵循已确认的交付范围。"
+policy:
+  allow_implicit_invocation: true

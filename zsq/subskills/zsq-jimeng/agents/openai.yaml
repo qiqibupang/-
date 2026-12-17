@@ -1,0 +1,6 @@
+interface:
+  display_name: "即梦画布"
+  short_description: "在指定即梦画布中衔接镜头、素材、样片、审片与原生转正。"
+  default_prompt: "请用 $zsq-jimeng 处理当前请求，遵循已确认的交付范围。"
+policy:
+  allow_implicit_invocation: true

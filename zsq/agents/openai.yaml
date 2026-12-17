@@ -1,3 +1,6 @@
 interface:
   display_name: "ZSQ"
-  short_description: "跨项目协作偏好、引擎与媒体技能选择、变更范围和交付验收"
+  short_description: "按当前交付目标选择媒体、后期或工程技能，核对授权并验证结果。"
+  default_prompt: "请用 $zsq 处理当前请求，遵循已确认的交付范围。"
+policy:
+  allow_implicit_invocation: true

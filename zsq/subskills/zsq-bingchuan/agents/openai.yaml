@@ -1,0 +1,6 @@
+interface:
+  display_name: "冰川 GPT MCP"
+  short_description: "核对冰川模型、价格和参考输入，生成图片或视频并恢复任务。"
+  default_prompt: "请用 $zsq-bingchuan 处理当前请求，遵循已确认的交付范围。"
+policy:
+  allow_implicit_invocation: true

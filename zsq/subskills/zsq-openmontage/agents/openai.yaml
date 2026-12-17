@@ -1,0 +1,6 @@
+interface:
+  display_name: "OpenMontage"
+  short_description: "安装和使用 OpenMontage，完成视频剪辑、字幕、声音与合成。"
+  default_prompt: "请用 $zsq-openmontage 处理当前请求，遵循已确认的交付范围。"
+policy:
+  allow_implicit_invocation: true

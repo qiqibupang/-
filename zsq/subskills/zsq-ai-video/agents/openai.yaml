@@ -1,0 +1,6 @@
+interface:
+  display_name: "角色与视频"
+  short_description: "规划角色四视图、跨镜头一致性、白模转绘与视频参考素材。"
+  default_prompt: "请用 $zsq-ai-video 处理当前请求，遵循已确认的交付范围。"
+policy:
+  allow_implicit_invocation: true
