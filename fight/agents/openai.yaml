@@ -1,0 +1,5 @@
+interface:
+  display_name: "打斗"
+  short_description: "把攻防因果、动画爆发、战斗机位和连续性编排成可执行的 AI 视频打斗。"
+  default_prompt: "请用 $fight 设计这段交锋，保留剧情、角色和画风，写清攻防因果、发力受力、机位、连续性与视频提示词。"
+
