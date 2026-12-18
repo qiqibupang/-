@@ -68,17 +68,6 @@ def install(home, host, media):
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-    # 独立 fight 技能和 zsq 同目录时一起安装，单独装 zsq 时没有它也能运行。
-    fight_src = ROOT.parent / "fight"
-    if fight_src.is_dir():
-        fight_dest = home / "skills/fight"
-        for src in fight_src.rglob("*"):
-            if src.is_file() and src.suffix in {".md", ".yaml"} and not src.is_symlink():
-                target = fight_dest / src.relative_to(fight_src)
-                data = src.read_bytes()
-                if not target.exists() or target.read_bytes() != data:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(data)
     if not path.exists() or path.read_text(encoding="utf-8-sig") != text:
         if path.is_symlink():
             raise RuntimeError(f"Check global instructions symlink: {path}")

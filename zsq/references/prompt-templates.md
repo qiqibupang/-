@@ -146,7 +146,7 @@
 
 ## 打斗镜头
 
-动作编排与因果按 [zsq-fight](../subskills/zsq-fight/SKILL.md)，提示词按“时间线拍点”组织，每拍写清发起、接触或落空、受力、位移、下一拍接口；冲击帧密度按画风档位。格式细则见独立 fight 技能的 `references/prompt-formats.md`。
+动作编排与因果按 [zsq-fight](../subskills/zsq-fight/SKILL.md)，提示词按“时间线拍点”组织，每拍写清发起、接触或落空、受力、位移、下一拍接口；冲击帧密度按画风档位。格式细则见 [提示词与交付格式](../subskills/zsq-fight/references/prompt-formats.md)。
 
 ## 试玩广告竖屏镜头
 
