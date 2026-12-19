@@ -1,6 +1,6 @@
 ---
 name: zsq-openmontage
-description: 安装或复用 OpenMontage，处理素材分析、镜头拼接、字幕、配音、动态设计、时间线渲染及成片验证。可与 AE 和冰川 MCP 交接。
+description: OpenMontage、视频剪辑、素材分析、镜头拼接、字幕、配音、动态设计、时间线渲染及成片验证。可与 AE 和冰川 MCP 交接。
 ---
 
 # OpenMontage

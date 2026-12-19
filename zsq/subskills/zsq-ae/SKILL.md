@@ -1,6 +1,6 @@
 ---
 name: zsq-ae
-description: 处理 Adobe After Effects 工程、合成、素材替换、图层与动效、表达式、JSX 自动化、跟踪、渲染和后期交接。需要真实工程或可编辑动画时使用。
+description: AE、After Effects 工程、合成、素材替换、图层与动效、表达式、JSX 自动化、跟踪、渲染和后期交接。需要真实工程或可编辑动画时使用。
 ---
 
 # After Effects 工作流
