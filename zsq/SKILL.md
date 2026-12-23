@@ -67,7 +67,7 @@ description: 全局协作入口。每个新会话先读取，按用户目标选�
 | Blender、bpy、建模或重做模型、游戏资产、白模预演、动作参考 | [高精度建模与预演](references/blender.md)。新建或大改模型先交轮廓报告，等待确认后依次做精模、细节和质检。保护已有工程与未保存修改 |
 | 团结、Cocos、UE 的原生能力选择 | [引擎通用](references/engine.md) |
 | UE 项目 | [原生系统与协作](references/unreal.md)，C++ 和蓝图实现、评审再按主题读[实现细则](references/ue-implementation.md) |
-| Cocos 脚本、预制体、试玩打包与验收 | [Cocos 规则](references/cocos.md)，数字门换皮用 `gateskill`，多地区构建用 `cocos-multi-region-build` |
+| Cocos 脚本、预制体、试玩打包与验收 | [Cocos 规则](references/cocos.md)，试玩构建必须执行[全程流畅度验收](references/cocos.md#全程流畅度验收)，数字门换皮用 `gateskill`，多地区构建用 `cocos-multi-region-build` |
 
 跨域时只取本次动作需要的段落。只在试玩打包时采用试玩验收门槛。UE 改动以聚焦验证为默认，发现问题后修复并复验。若专业技能缺失，先核查当前安装目录与实际可用工具，沿用已知条件完成授权内的步骤。
 
