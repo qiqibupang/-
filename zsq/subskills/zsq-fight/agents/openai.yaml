@@ -1,6 +1,6 @@
 interface:
   display_name: "打斗动作"
-  short_description: "编排武打攻防、密集冲击帧、特效冲击帧和连续战斗镜头。"
+  short_description: "编排连续攻防、爆发力、打戏张力与运镜，适配可灵 4.5。"
   default_prompt: "请用 $zsq-fight 处理当前战斗资产，保留用户的角色、画风、动作边界和交付阶段。"
 policy:
   allow_implicit_invocation: true

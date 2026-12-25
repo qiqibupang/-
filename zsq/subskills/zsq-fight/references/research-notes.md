@@ -37,3 +37,11 @@
 
 这些项目的代码、模型和参数会持续更新，不能把 README 的方法描述当成任何平台的质量保证。它们只补强本技能的“轨迹、镜头和参考职责分离”原则。
 
+## 可灵 4.5 与动作写法
+
+2026-12-25 公开资料复核。以下为写作依据，示例是重新编排的原创动作，不作为已实测的成功率记录。
+
+- [可灵 4.5 Preview 官方 FAQ](https://kling.ai/feature/kling-4-5-preview) 用于确认网页 Keyframes 输入与多镜边界。实际渠道仍单独核实。
+- [Diko 的摄影说明](https://github.com/zhaidike123456ai-ux/diko-ai-film-director/blob/main/.agents/skills/diko-kling/references/motion-camera.md)与[打戏导演](https://github.com/zhaidike123456ai-ux/diko-ai-film-director/blob/main/.agents/skills/diko-director/references/fight-direction.md)用于比较相机起动时差、双方重叠反应和预判。
+- [公开可灵案例](https://github.com/evalcases/awesome-kling-4-5-preview-cases/tree/79854005ccc710d777925693f162adb1aa11f004/cases)中，峡谷追击用退路变化增加压力，屋顶对抗以接触点组织运镜。只分析公开文字，作者写出的帧数与参数并无逐帧执行保证。
+- [LearnPrompt](https://github.com/LearnPrompt/awesome-seedance/blob/main/docs/templates/zh/combat-choreography.md)、[武戏设计库](https://github.com/AAAAAAAJ/ai-film-general-skill/blob/main/references/seedance-action-design-library.md)与[动作节奏](https://github.com/snowfrost/skill-movie/blob/main/seedance-fight-director/SKILL.md)用于提炼环绕参照、进攻端受阻和连续快打的轻重差。各平台的参数与素材标记不混用。
