@@ -1,0 +1,6 @@
+interface:
+  display_name: "商业动效导演"
+  short_description: "设计游戏广告的花字、界面反馈、角色登场和转场，给出可执行的节拍与验收点。"
+  default_prompt: "请用 $zsq-motion-design 给这段角色登场设计动作节拍、转场与关键帧，只交动效方案。"
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,6 @@
+interface:
+  display_name: "设计审查"
+  short_description: "对照原稿审查风格、视觉层级和小屏可读性，按证据比较版本并定位改法。"
+  default_prompt: "请用 $zsq-design-review 并排评审三版游戏界面，说明手机尺寸下的差异和首选理由。"
+policy:
+  allow_implicit_invocation: true

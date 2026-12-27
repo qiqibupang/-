@@ -5,6 +5,8 @@ description: AE、After Effects 工程、合成、素材替换、图层与动效
 
 # After Effects 工作流
 
+需要设计动效节拍、点击反馈、关键姿态或转场时，先用[商业动效导演](../zsq-motion-design/SKILL.md)确定时序。只要方案或分镜时止于文字与图示，不打开工程。纯工程操作直接执行下方流程。
+
 ## 读取与定位
 
 - 明确交付的是可编辑 AEP、脚本、透明素材或成片。查看本机 Adobe After Effects、aerender、现有桥接或 MCP。用只读操作核对连接、版本、打开的工程和当前合成。切换工程前保护未保存编辑。没有 AE 时可编写 JSX 或合成清单，明确标记尚未运行。

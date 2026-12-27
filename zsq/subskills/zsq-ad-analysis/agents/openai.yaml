@@ -1,0 +1,6 @@
+interface:
+  display_name: "广告拆解与改编"
+  short_description: "按时间码拆解参考广告的开场、剪点、声音与玩法，提取原创改编结构。"
+  default_prompt: "请用 $zsq-ad-analysis 拆解这条买量广告的前三秒和剪辑节奏，给出可以复用的结构。"
+policy:
+  allow_implicit_invocation: true
