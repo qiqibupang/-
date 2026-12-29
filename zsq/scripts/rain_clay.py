@@ -37,9 +37,13 @@ def normalize(a):
     lo,hi=np.percentile(a[::6,::6],[1.5,98.5])
     return ((a-lo)/(hi-lo+.0001)).clip(.001,1.06)
 
-def relight(fr,z):
+def relight(fr,z,limits=None):
 
-    t=normalize(z.astype('f')).astype('f')
+    if limits is None:
+        t=normalize(z.astype('f')).astype('f')
+    else:
+        lo,hi=limits
+        t=((z.astype('f')-lo)/max(hi-lo,1e-7)).clip(.001,1.06)
     Z=cv.resize(t,fr.shape[1::-1],interpolation=cv.INTER_CUBIC).clip(0,1)
     g=cv.cvtColor(fr,cv.COLOR_BGR2GRAY)
     Z=np.sqrt(Z+.035)
@@ -117,6 +121,20 @@ def main():
         if path.exists(): raise FileExistsError(path)
         path.parent.mkdir(parents=True,exist_ok=True)
     if a.cache: a.cache.mkdir(parents=True,exist_ok=True)
+    limits=None
+    if a.cache and (a.cache/"da3.pending").exists():
+        ap.error("Incomplete DA3 cache")
+    if a.cache and (a.cache/"manifest.json").exists():
+        import json
+        from vision_pass import digest
+        manifest=json.loads((a.cache/"manifest.json").read_text(encoding="utf-8"))
+        if (manifest.get("kind")!="da3" or manifest.get("format")!="inverse_depth"
+                or a.model or manifest.get("sha256")!=digest(a.input)):
+            ap.error("Use the same source for DA3, without a V2 model")
+        if any(a.cuts): ap.error("Use one DA3 cache per shot")
+        limits=manifest["limits"]
+        if len(limits)!=2 or not np.isfinite(limits).all() or limits[0]>limits[1]:
+            ap.error("Invalid DA3 depth limits")
     cv.setNumThreads(4)
     cap=cv.VideoCapture(str(a.input))
     if not cap.isOpened(): raise IOError(a.input)
@@ -147,7 +165,7 @@ def main():
                 if net is None: net=session(a.model)
                 z=predict(net,fr)
                 if cache: np.save(cache,z)
-            b,dep,g=relight(cv.resize(fr,(w,h),interpolation=cv.INTER_AREA),z)
+            b,dep,g=relight(cv.resize(fr,(w,h),interpolation=cv.INTER_AREA),z,limits)
             small=cv.resize(g,(round(.3*w),round(.3*h)),interpolation=cv.INTER_AREA)
             prev=stabilize(None if i in cuts else prev,b,dep,small,xx,yy)
             for p,im in zip(outputs_open,prev): p.stdin.write(im.tobytes())
