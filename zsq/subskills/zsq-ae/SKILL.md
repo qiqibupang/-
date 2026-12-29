@@ -5,6 +5,8 @@ description: AE、After Effects 工程、合成、素材替换、图层与动效
 
 # After Effects 工作流
 
+GPT 生成新音频前先问用户是否需要，含默认带声视频与后期音效。未确认不开启，无法关闭则暂停该调用。保留原声不重生成。见[声音确认](../zsq-ai-production/references/sound.md#生成前确认)。
+
 需要设计动效节拍、点击反馈、关键姿态或转场时，先用[商业动效导演](../zsq-motion-design/SKILL.md)确定时序。只要方案或分镜时止于文字与图示，不打开工程。纯工程操作直接执行下方流程。
 
 ## 读取与定位

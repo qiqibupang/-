@@ -1,5 +1,7 @@
 # AI 图片与视频生成
 
+全能参考、合组与返工按[镜头流程](../subskills/zsq-ai-production/references/shot-workflow.md)执行。视频提交前核实[生成声音的用户确认](../subskills/zsq-ai-production/references/sound.md#生成前确认)。
+
 遵循[AI 制作流程](../subskills/zsq-ai-production/SKILL.md)。同一任务沿用有效参数，变更项覆盖原值。要求生成、编辑、重做时才执行相应调用，提示词任务到提示词为止。
 
 ## 生成前选择模型

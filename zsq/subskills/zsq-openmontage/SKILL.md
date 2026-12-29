@@ -5,6 +5,8 @@ description: OpenMontage、视频剪辑、素材分析、镜头拼接、字幕�
 
 # OpenMontage
 
+GPT 生成新音频前先问用户是否需要，含默认带声视频与后期音效。未确认不开启，无法关闭则暂停该调用。保留原声不重生成。见[声音确认](../zsq-ai-production/references/sound.md#生成前确认)。
+
 ## 环境
 
 检查项目现有安装、OPENMONTAGE_HOME 和用户目录下 .local/share/zsq/OpenMontage。确认 AGENT_GUIDE.md、skills/INDEX.md、tools 与合成运行环境。缺失时，用户已要求安装或使用此工具才能完成制作，可从 zsq 根目录运行 `python scripts/setup_openmontage.py`。遵循[上游安装说明](https://github.com/OpenMontageInc/OpenMontage#quick-start)，复用可用的 Python 虚拟环境、FFmpeg 和满足补丁要求的 Node。环境调整限项目或用户级独立目录。已有 .env 保持原样，凭证不进入项目输出。仅写提示词和普通会话不触发安装或联网。
