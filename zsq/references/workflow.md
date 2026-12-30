@@ -1,0 +1,51 @@
+# 强制流程检查
+
+适用于有实际交付物的工作，包括只交文字的分镜和提示词。纯问答、进度答复、澄清和已写清的单一小改可直接聚焦核对。用户要求简短、只给正文或只点名一个技能时，检查在后台完成。不要让用户填写检查表。用户要求的格式、阶段和授权优先。
+
+## 先确定范围
+
+1. 用原始要求、已确认上下文和实际输入判断当前阶段。保留有效的限制及已有选择。按主入口和子技能递归读本轮适用的指南，直到没有新要求。相同指南只处理一次。只展开实际命中的条件分支。已明确打法或已选模型的同一任务不重问。
+2. 在本机私有任务目录写 brief.json。记录原始任务、必要上下文、阶段、补充功能、预期文件及检查项。避免写入凭证、素材内容和无关历史。只交聊天文字时使用临时目录留存与答复一致的正文或核对记录。不要把这些临时记录提交到共享仓库。
+3. 从 zsq 根目录运行下列命令。开工前 plan，完成终稿后 snapshot，填写验收证据后 check。始终使用同一份需求。路径相对 brief 所在目录解析，命令中的文件参数相对当前目录。已有记录不会被覆盖。
+
+```sh
+python -B -X utf8 scripts/workflow.py plan /private/task/brief.json /private/task/plan.json
+python -B -X utf8 scripts/workflow.py snapshot /private/task/brief.json /private/task/plan.json --out /private/task/run.json
+python -B -X utf8 scripts/workflow.py check /private/task/brief.json /private/task/run.json
+```
+
+将 /private/task 换为真实本地目录。使用 Python 3.9 以上标准库。清单示例只含本轮要交的文字，实际生成另按原流程核对授权。
+
+```json
+{
+  "request": "按既定打法完善出场和大招的分镜、提示词",
+  "context": "竖屏，暗黑风暴，长枪，群战，悬浮发令后持续对地打击，沿用角色原设，静音",
+  "stage": "board",
+  "features": ["prompt", "finisher", "art"],
+  "seconds": 12,
+  "files": ["分镜.md", "正向.txt", "负面.txt"],
+  "timelines": ["分镜.md", "正向.txt"],
+  "extra": {
+    "command": {"guide": "subskills/zsq-fight/SKILL.md", "rule": "手势完成前没有对地攻击"}
+  }
+}
+```
+
+- stage 选当前交付阶段。board 为定时分镜，prompt 为视频提示词，design 为视觉设定，review 为审片，generate 为实际生成，technical 为改名、转码等技术交付。其他交付用 task 并用 extra 列专项要求。仅有大纲且未定时间时用 task 加对应检查，不能借此跳过已要求的分镜验收。制作跨阶段时逐阶段核对。
+- features 根据语义和实际素材补上适用能力，如 fight、multi、ability、fast、command、finisher、vfx、motion、vertical、role、art、visual、ad、kling45、bingchuan、jimeng、ae、openmontage。分镜兼交提示词时加 prompt。自动信号只帮助发现遗漏，不能代替审阅。仅核对当前交付阶段，技术改名不因旧片含打斗而重做创作。静态持械设定不触发武打。不得用技术阶段绕开创作检查。
+- 查看生成的 routes、guides、checks，逐一对照实际子技能。脚本通过 [规则表](../scripts/workflow_rules.py) 递归展开已登记依赖，未覆盖的规则、任务特有限制、新指南和用户验收项逐项加入 extra，写明唯一名称、zsq 内相对路径与要求。用户明确排除的内容按实际范围记录，不得用扩大授权消除检查项。若范围、指南或选定版本变化，更新需求并另建记录，只复用未变且仍能核实的证据。上下文恢复后重新核对原始要求和未完成项。
+- files 必填，列出全部实际终稿，须存在且非空。无文件交付时列私有核验记录。snapshot 对每个文件计算 SHA-256，生成全部待验的 run.json。任一终稿被改动，旧记录失效，重新 snapshot 至新文件并复核。定时分镜必须写全长 seconds 和 timelines。定时提示词同样填写。每条主镜一行，以 0–3.2 秒、【0–3.2秒｜或 Markdown 表格第一列时间开头，子节拍写在行内或用项目符号。多个 timelines 须为同一剪辑的同级时间线。用户指定其他版式时，在私有目录另存从原稿核对提取的时间表，保持交付格式。不要把原参考时间或次级节拍混入主镜。
+
+## 执行与复核
+
+按依赖先后落实每项要求。规划与审核之间保留原始 plan.json。逐项填 run.json 的 checks，保留原 rule 和其他计划字段。例如发令检查项可填为
+
+```json
+{"rule":"手势完成前没有对地攻击","status":"pass","file":"正向.txt","quote":"左手落定，云层才开始向下放电","result":"第三镜只有云内闪电，第四镜首次触地，动作先后清楚。"}
+```
+
+- 每项须有可定位的本地 UTF-8 文本原文和独立、具体的判断。引用正文、逐镜记录、测试日志或附时间码的实看记录。二进制成品列在 files，另用小于 8 MiB 的文本记录实际核验。只读过、勾选、引用技能内容、套用同一结论均不算执行。审查任务可报告原稿不通过并说明依据，pass 只表示本项审查已实际完成。未查、待确认或没证据的工作保留 pending。
+- 反向审查时先脱离清单，从原话、采用素材、明确排除项、各指南强制要求和最终文件逐项找反例。把核对结果写进 audit。逐镜核对时间、主体、机位、切点、动作后果和接镜状态。分镜只验方案，成片才验实拍帧和实际时码。静音不新增声音。检查记录不替代专业审片或已要求交付的逐项结论。
+- check 重新推导清单，核对需求与指南版本、必填项、证据原文、文件及时间线。退出码 0 表示结构通过，1 列出漏项或证据问题，2 表示输入或运行错误。修正根因并重新运行，终稿有改动时重新核对。遇到确实无法消除的阻塞，交付可核实的部分并说明缺项。脚本不可用时先修复，确实无法运行则按同表人工核对并明示未运行。任何检查都不能授权生成、付费、改片、上传、公开或重复执行。
+- 漏掉已规划的行时，运行 `python -B -X utf8 scripts/workflow.py restore brief.json run.json --out repaired.json` 恢复缺行，重新执行缺项并复查 audit，再对 repaired.json 执行 check。旧记录保持原样。需求或指南变动须重新 plan，禁止自动填通过。
+- 本脚本按技能指令调用，无法在宿主层拦截回复。它不能判断语义真假、画面美感、外部授权真实性或发现从未写入的背景。禁止只凭退出码宣称内容通过。维护时在仓库根目录运行 `python -B -X utf8 -m unittest discover -s tests`，复现实际遗漏时补脱敏用例。
