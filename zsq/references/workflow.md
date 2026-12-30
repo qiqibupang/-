@@ -1,5 +1,7 @@
 # 强制流程检查
 
+战斗新编按[逐镜导演](../subskills/zsq-fight/references/scene-studio.md)执行。brief.approach 默认 fusion。仅用原版写 external，按[独立模式](../subskills/zsq-fight/references/independent.md)另存独立稿。逐镜比较时加入 studio 工作稿，列入 files，最终投词放在 timelines 末尾。所有路径以 brief 所在目录为准。不要把旧计划或另一版成稿写进独立任务。
+
 适用于有实际交付物的工作，包括只交文字的分镜和提示词。纯问答、进度答复、澄清和已写清的单一小改可直接聚焦核对。用户要求简短、只给正文或只点名一个技能时，检查在后台完成。不要让用户填写检查表。用户要求的格式、阶段和授权优先。
 
 ## 先确定范围

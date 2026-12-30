@@ -3,7 +3,7 @@ import re
 
 from workflow_rules import SINGLE, PROJECTILE
 
-from impact_design import design
+from impact_design import design, CLASH, POWER
 
 
 def shape(text, routes):
@@ -24,7 +24,7 @@ def shape(text, routes):
             ("stimulus", "先给人物在意的对象或变化，明确视线落点"),
             ("response", "用距离、手势、呼吸或话音的变化给出可见回应"),
         ], "同一情境试两种表演，保留最能改变人物关系的一处微动作。"
-    if has("各自.{0,8}大招|双人.{0,6}(?:放大|施法)|对轰|对波|双招相撞|法术对撞|双向对冲"):
+    if (has(POWER) and has(CLASH)) or has("各自.{0,8}大招|双人.{0,6}(?:放大|施法)|对轰|对波|双招相撞|法术对撞|双向对冲"):
         if has("同时(?:放|出|施|起)|同步(?:放|出|施|起)|同拍"):
             start = [("pair", "同拍起势，将两种力量分居清楚的扇区，依靠轮廓和发射位置区分")]
         else:
@@ -107,7 +107,7 @@ def craft(text, routes, mode):
     return notes
 
 
-def compose(brief, routes, text):
+def compose(brief, routes, text, sources=None):
     # The suggestions never change the requested duration, viewpoint, plot or delivery stage.
     clean = re.sub(r"(?:不要|不用|不加|禁用|禁止|去掉|取消|无)(?:再|出现|任何)?(?:大招|法相|剑阵|特效|闪帧|冲击帧|连击|反转|切镜|慢动作)", "", text)
     mode, moments, scene = shape(clean, routes)
@@ -139,4 +139,11 @@ def compose(brief, routes, text):
         spec["load"] = load
     if mode not in ("subtext", "performance"):
         spec["impact"] = design(text, routes)
+    if "creative" in routes:
+        from scene_direction import build
+        scene = build(brief, spec, sources or {})
+        spec["scene_plan"] = scene
+        if len(scene["shots"]) > 1:
+            spec["rhythm"] = [dict(span=x["span"], purpose=x["camera"]["priority"],
+                                   timing=x["camera"]["timing"]) for x in scene["shots"]]
     return spec

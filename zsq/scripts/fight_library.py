@@ -11,7 +11,7 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from impact_design import OFF
+from impact_design import OFF, BUTT, BRACE, CLASH, WAVE
 from fight_sources import film_sections, link_cases, markdown_sections
 
 HOME = Path(os.environ.get('ZSQ_FIGHT_LIBRARY', Path.home()/'.codex/zsq-library/fight-v1'))
@@ -131,7 +131,7 @@ def choose(rows, text, routes):
     def hit(pattern):
         return re.search(pattern, query)
     fx = not re.search(r'(?:无|不要|禁止|禁用|不用|不加|无需|去掉)(?:任何|全部)?特效', text)
-    fixed = hit('固定机位|镜头不动|锁机位|固定镜头')
+    fixed = hit('固定机位|机位固定|镜头不动|锁机位|锁死机位|固定镜头|定机位|不运镜')
     exclusions = bool(banned)
     if hit('射一箭|一支箭|单箭|一箭|仅一支'):
         banned.extend(['箭雨', '齐射', '多箭', '齐发'])
@@ -158,7 +158,19 @@ def choose(rows, text, routes):
     def impact():
         if not fx or re.search(OFF, text, re.I):
             return
-        for _, image in weapons:
+        # Select by contact surface before expanding by weapon. Never drop a
+        # blunt handle hit just because its visual reference is filed under clubs.
+        preferred = []
+        for pattern, titles in ((BUTT, "棍端撞点"), (BRACE, "枪杆压桥"),
+                                (CLASH, "两个菱形对冲"), (WAVE, "冲击环|环形冲击"),
+                                ("横扫|横切", "枪杆横扫"), ("突刺|直刺", "枪尖压缩点")):
+            if not hit(pattern):
+                continue
+            if "枪" in titles and not hit("长枪|枪杆|枪尖|横枪|枪尾|蛇矛|戟|长棍"):
+                continue
+            preferred.extend(take("impact", titles, pool=[
+                row for row in rows if row["group"] == "impact" and re.search(titles, row["title"])]))
+        for _, image in ([] if preferred else weapons):
             if hit('剑阵|万剑') and image.startswith('剑'):
                 continue
             take('impact', n=2, pool=[r for r in rows if r['group']=='impact' and
@@ -167,7 +179,7 @@ def choose(rows, text, routes):
         if cues:
             for cue in dict.fromkeys(cues):
                 take('impact', cue, pool=[r for r in rows if cue in r['title']])
-        elif not weapons:
+        elif not weapons and not preferred:
             take('impact', n=2)
         for doc, cue in [('frames','五级强度'), ('weapon-map','主族与取材'),
                          ('style-color','适配矩阵|元素主色|画风与修饰')]:
@@ -228,12 +240,24 @@ def choose(rows, text, routes):
     else:
         cue = '高速位移' if 'fast' in routes else '命中'
     if not fixed:
-        take('camera', cue, pool=[r for r in rows if cue in r['title']])
+        take('camera', cue, pool=[r for r in rows if r['group']=='camera' and cue in r['title']])
+        # A scene may contain changes of speed, height, contact and recovery.
+        for trigger, target in (
+                (BUTT + "|" + BRACE + "|" + CLASH, "聚焦命中"),
+                ("跃|升空|巨刃|拔高", "展规模"),
+                ("收枪|蓄势|聚力|凝出|蓄力", "蓄力/结印"),
+                ("滑退|止退|收势|对望|收刀", "收束/灭世定场"),
+                ("横扫|掠过|闪避|突刺", "跟高速位移")):
+            if hit(trigger):
+                take("camera", target, pool=[r for r in rows if r["group"] == "camera" and target in r["title"]])
     if 'finisher' in routes or hit('收束|结局|收势|收尾'):
         take('ending', '收束')
     take('curve', '攻防转换' if 'multi' in routes else '单挑')
     take('rhythm', '连击' if 'fast' in routes else '蓄力 爆发', 2)
     method('hui', '动线预规划|跨镜头连贯性' if 'multi' in routes or hit('固定机位|固定镜头') else '机位被动|运镜舒适度')
+    if not fixed and hit('反击|横扫|贴身|突刺|迎击|快打|追击|下劈|冲刺'):
+        method('hui', '追赶机位')
+        method('hui', '机位被动')
     method('anime/principles', '三阶升级|唯一性' if 'finisher' in routes else '超载|容量上限|环境反馈|动画力学')
     choices = [('TA', not fixed and hit('一镜到底|长镜穿越')), ('TB', 'finisher' in routes or hit('高燃|升级')),
                ('TC', hit('拆条|分段生成|多段生成')), ('TD', 'multi' in routes or hit('攻防|连击|对打')),
@@ -241,7 +265,7 @@ def choose(rows, text, routes):
     for key, enabled in choices:
         if enabled:
             take('template', key, pool=[r for r in rows if r['id']==key])
-    if 'vfx' in routes or 'finisher' in routes or hit('命中|冲击帧|重击|碰撞|贯穿|破防|穿盾'):
+    if 'vfx' in routes or 'finisher' in routes or hit('命中|冲击帧|重击|碰撞|贯穿|破防|穿盾|反磕|横扫|撞|架住|对轰'):
         impact()
     return list(items.values())
 

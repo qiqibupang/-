@@ -93,6 +93,26 @@ def inspect(brief, plan, record, folder):
     issues.extend(verify_impact(spec.get("impact"), review, body))
     selection = plan.get("creative", spec.get("sources", {}))
     issues.extend(source_checks(selection, review, body, "creative" in plan))
+    if "scene_plan" in spec and brief.get("timelines"):
+        from scene_direction import inspect_shots
+        scene = spec["scene_plan"]
+        for filename in brief["timelines"]:
+            try:
+                path = Path(folder)/filename
+                if path.stat().st_size > 8*1024*1024:
+                    return issues + ["请提供精简的创作正文"]
+                other = path.read_text(encoding="utf-8-sig")
+            except (OSError, UnicodeError):
+                issues.append("无法核对逐镜正文")
+                continue
+            issues.extend(filename + " " + error for error in inspect_shots(
+                scene, other, brief.get("stage") != "script"))
+        if any(x["camera_ids"] for x in scene["shots"]):
+            ids = {key for shot in scene["shots"] for key in shot["camera_ids"]}
+            uses = review.get("uses", [])
+            if ids and (not isinstance(uses, list) or not any(isinstance(u, dict) and
+                    isinstance(u.get("id"), str) and u["id"] in ids for u in uses)):
+                issues.append("需单独交代机位候选的取舍，不能用动作句法代替")
     if 'variation' not in plan['routes']:
         return issues
     beats = review.get('beats')

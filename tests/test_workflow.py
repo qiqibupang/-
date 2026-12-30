@@ -29,8 +29,8 @@ class WorkflowTests(unittest.TestCase):
         self.brief = dict(stage="board", request="完善武将出场分镜和提示词，悬浮挥手后持续对地面打击",
                           context="竖屏，长枪，角色原设，群战，暗黑风暴大招",
                           seconds=12, files=["分镜.md", "正向.txt"], timelines=["分镜.md", "正向.txt"])
-        self.body = ("| 0–3.2 秒 | 双脚蹬地后升空 |\n| 3.2–5.3 秒 | 风暴展开 |\n"
-                     "| 5.3–6.4 秒 | 左手下令 |\n| 6.4–12 秒 | 雷击盾阵，旗杆落下 |\n")
+        self.body = ("| 0–3.2 秒 | 仰拍跟升，双脚蹬地后升空 |\n| 3.2–5.3 秒 | 远景拉开，风暴展开 |\n"
+                     "| 5.3–6.4 秒 | 手部特写，左手下令 |\n| 6.4–12 秒 | 俯拍，雷击盾阵，旗杆落下 |\n")
         for name in self.brief["files"]:
             self.write(name, self.body)
         self.record = gate.snapshot(self.brief, gate.plan(self.brief), self.dir)

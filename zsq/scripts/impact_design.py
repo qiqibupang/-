@@ -45,7 +45,13 @@ STYLES = (
 FRAME = r"冲击帧|命中帧|闪帧|黑白闪|反色闪|负片闪|impact[ -]?frames?"
 DENY = r"(?:不要|不用|不加|不许|不做|不需要|禁止|禁用|去掉|取消|避免|无需|无(?=特效|冲击帧|命中帧|闪帧))(?:再|任何|加|用|做|额外|出现|出|加上|使用|的)*"
 OFF = DENY + r"(?:任何|所有|视觉|额外|整屏|全屏)*(?:冲击帧|命中帧|闪帧|黑白闪|负片闪|反色闪|特效|特技|impact[ -]?frames?)"
-EVENT = r"召唤|法相|凝霜|结冰|汽化|折叠|开枪|射中|击穿|合拢|结阵|突进|打击|命中|击中|撞|砸|刺|挡|架开|擦过|碰|扫|斩|劈|破防|击飞|击退|重击|终击|终结|穿盾|显形|落雷|封锁|展开|对轰|冰封"
+BUTT = r"(?:枪尾|杆尾|矛尾|枪柄|棍端|刀柄|剑柄|棍尾|枪杆末端).{0,9}(?:反磕|磕|顶撞|顶入|杵|撞|捣|砸|击中)"
+BRACE = r"横(?:枪|杆|刀|剑|矛).{0,5}(?:架|托|挡)|横架|架住|硬架|格挡|斜封"
+WAVE = r"冲击环|冲击波|气浪|震波|余波"
+CLASH = r"对轰|对波|对撞|正撞|相撞|碰撞|撞在一起|撞住|硬碰"
+POWER = r"大招|必杀|冰龙|火龙|雷刃|雷龙|巨刃|法术|法相|巨像|光束|能量|剑气|雷霆|风暴"
+FINAL = r"终结|终击|决胜|最后一击|终招|收官一击"
+EVENT = BRACE + "|" + WAVE + "|" + CLASH + "|" + BUTT + r"|反磕|削断|封开|斜挡|召唤|法相|凝霜|结冰|汽化|折叠|开枪|射中|击穿|合拢|结阵|突进|打击|命中|击中|撞|砸|刺|挡|架开|擦过|碰|扫|斩|劈|破防|击飞|击退|重击|终击|终结|穿盾|显形|落雷|封锁|展开|对轰|冰封"
 PHYSICAL = r"写实|真人|实拍|纪实"
 LEVEL = ("", "擦开就走", "短促受阻", "压住再回弹", "支撑失守", "局势翻转")
 
@@ -74,8 +80,56 @@ def _beat(clause, tool, physical):
         (5, "终结|终击|决胜|最后一击"), (4, "破防|击飞|击穿|大招|必杀"),
         (1, "轻挡|轻碰|擦过|架开"), (3, "重击|重斩|重拳|贯穿|击退|砸|碰撞|显形|封锁")
     ) if re.search(words, clause)), 2)
+    # A weapon can strike with either end, block, or channel an unrelated effect.
+    if re.search(WAVE, clause):
+        family, anchor, level = "能量场", "传播前缘", 3
+        geometry = "从已有接点外扩，近处先起屑，远处后响应，不另造一次碰撞"
+    elif re.search(CLASH, clause) and re.search(POWER + "|对轰|对波", clause):
+        family, anchor, level = "能量场", "两股力的交界", 4
+        geometry = "先见两条来路，交界压扁成尖对尖的负形，亮点向外推开，回到施力双方"
+    elif re.search(BUTT, clause):
+        family, anchor, level = "钝击", "握柄末端与承力面", 3
+        geometry = "圆端受阻，接触面向内短压，震动传到握手和承力者，随即分开"
+    elif re.search(BRACE, clause):
+        family, anchor = "架压", "两件兵器相交处"
+        if re.search("斜封|拨开|斜挡", clause):
+            level, geometry = 1, "掠过即偏转，用偏开的尖端带出反手方向"
+        else:
+            level, geometry = 3, "交线短停，握点下沉，肘、支脚、支撑面先后承压"
+    elif re.search("横扫|横斩|削断|横切", clause):
+        family, anchor = "横切", "扫过的切线与障碍边缘"
+        geometry = "前景贴着刃线划过，扫空不画命中，只在真实接触处留下切口"
+    if re.search(FINAL, clause):
+        level = 5
+    elif re.search("轻挡|轻碰|轻磕|擦过", clause):
+        level = 1
     return dict(cue=clause[:60], tool=name, anchor=anchor, family=family,
                 geometry=geometry, level=level, weight=LEVEL[level])
+
+
+def events(text):
+    """A separated modifier belongs to the next action, never a made-up extra strike."""
+    pending = ""
+    active = None
+    for part in re.split(r"[，,。；;、\n→]+|然后|接着|再用|随即|(?<=斜封)后", text):
+        part = part.strip()
+        if not part:
+            continue
+        if re.fullmatch(r"(?:这是|这一记|只在)?(?:" + FINAL + r")[：:]?", part):
+            pending = part
+            continue
+        if _tool(part):
+            active = _tool(part)
+        if not re.search(EVENT, re.sub(FRAME, "", part, flags=re.I)):
+            continue
+        yield pending + part, active
+        pending = ""
+    if pending:
+        yield pending, active
+
+
+def contacts(text, tool=None, physical=False):
+    return [_beat(cue, local or tool, physical) for cue, local in events(text)]
 
 
 def design(text, routes):
@@ -103,15 +157,10 @@ def design(text, routes):
         palette = "取现场已有色，触点只调明暗"
     elif re.search(r"[红橙黄绿青蓝紫金银灰粉黑白]色|配色", positive):
         palette = "按指定配色，原色铺底，主色沿受力线分布，亮度集中在接触处"
-    clauses = re.split(r"[，。；、\n→]+|然后|接着|再用", positive)
-    cues = [x.strip() for x in clauses if re.search(EVENT, re.sub(FRAME, '', x, flags=re.I))]
-    if not cues:
-        cues = [x.strip() for x in re.split(r"[，。；、\n→]+", context) if re.search(EVENT, x)]
     tool = _tool(positive) or _tool(context)
-    beats = []
-    for cue in cues or [positive.strip()]:
-        tool = _tool(cue) or tool
-        beats.append(_beat(cue, tool, physical))
+    beats = contacts(positive, tool, physical) or contacts(context, tool, physical)
+    if not beats:
+        beats = [_beat(positive.strip(), tool, physical)]
     recovery = ("保持常速，接续同一握点与受力后的位移"
                 if re.search(DENY + "慢|全程常速|全程不慢|不升格|不慢放", text)
                 else "若有升格，保留次级运动，恢复常速或原色时接回握点，再读受力去向")
