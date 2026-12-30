@@ -4,8 +4,10 @@
 
 ## 先确定范围
 
+新写剧本、分镜和提示词，按[创作与核验说明](../subskills/zsq-fight/references/creative-direction.md)把 director 的构思和实际任务对应，再写正文。只给冲击帧、只换角色或只评审时保留原编排。snapshot 生成的 direction 空表仅供本机复核，check 同时绑定方法与可选资料。restore 需要重核取舍。
+
 1. 用原始要求、已确认上下文和实际输入判断当前阶段。保留有效的限制及已有选择。按主入口和子技能递归读本轮适用的指南，直到没有新要求。相同指南只处理一次。只展开实际命中的条件分支。已明确打法或已选模型的同一任务不重问。
-2. 在本机私有任务目录写 brief.json。记录原始任务、必要上下文、阶段、补充功能、预期文件及检查项。避免写入凭证、素材内容和无关历史。只交聊天文字时使用临时目录留存与答复一致的正文或核对记录。不要把这些临时记录提交到共享仓库。
+2. 由助手把语义判断写入本机私有任务目录的 brief.json。记录原始任务、必要上下文、阶段、补充功能、预期文件及检查项。避免写入凭证、素材内容和无关历史。只交聊天文字时使用临时目录留存与答复一致的正文或核对记录。不要把这些临时记录提交到共享仓库。
 3. 从 zsq 根目录运行下列命令。开工前 plan，完成终稿后 snapshot，填写验收证据后 check。始终使用同一份需求。路径相对 brief 所在目录解析，命令中的文件参数相对当前目录。已有记录不会被覆盖。
 
 ```sh
@@ -31,8 +33,10 @@ python -B -X utf8 scripts/workflow.py check /private/task/brief.json /private/ta
 }
 ```
 
-- stage 选当前交付阶段。board 为定时分镜，prompt 为视频提示词，design 为视觉设定，review 为审片，generate 为实际生成，technical 为改名、转码等技术交付。其他交付用 task 并用 extra 列专项要求。仅有大纲且未定时间时用 task 加对应检查，不能借此跳过已要求的分镜验收。制作跨阶段时逐阶段核对。
-- features 根据语义和实际素材补上适用能力，如 fight、multi、ability、fast、command、finisher、vfx、motion、vertical、role、art、visual、ad、kling45、bingchuan、jimeng、ae、openmontage。分镜兼交提示词时加 prompt。自动信号只帮助发现遗漏，不能代替审阅。仅核对当前交付阶段，技术改名不因旧片含打斗而重做创作。静态持械设定不触发武打。不得用技术阶段绕开创作检查。
+- stage 选当前交付阶段。board 为定时分镜，prompt 为视频提示词，design 为视觉设定，review 为审片，generate 为实际生成，technical 为改名、转码等技术交付。只写未定时间的剧情或动作大纲用 script，其他通用任务用 task 加对应检查，不能借此跳过已要求的分镜验收。制作跨阶段时逐阶段核对。
+- `request` 保留用户原话。`context` 只写当前有关的素材事实、已有决定和限制。`features` 由助手主动补齐，不等关键词命中。例如上轮是两人用刀枪快速交手，本轮说“两道光把手都挡住了，就改这个”。从上文和素材核实后选 `fight`、`fast`、`multi`、`ability`、`vfx`，锁住动作、机位和时序。相同的“没劲”若指按钮回弹，应查动效，不能套用打斗。用途仍未知时先问用途，不先建制作计划。
+- 可用能力包括 creative（重编动作）、variation（多拍比较）、performance（文戏）、impact_only（只加冲击帧）、fight、multi、ability、fast、command、finisher、vfx、motion、vertical、role、art、visual、ad、kling45、bingchuan、jimeng、ae、openmontage。分镜兼交提示词时加 prompt。自动信号只帮助发现遗漏，不能代替审阅。仅核对当前交付阶段，技术改名不因旧片含打斗而重做创作。静态持械设定不触发武打。不得用技术阶段绕开创作检查。
+- 仅当正文需要逐字保留片段时用 preserve，按原顺序列出字符串。只加冲击帧且不能改原文时，在拟插入位置分开完整原句，原始时序照旧。以当前要求为准，在 context 里删除已撤销的限制，避免过期内容影响判断。
 - 查看生成的 routes、guides、checks，逐一对照实际子技能。脚本通过 [规则表](../scripts/workflow_rules.py) 递归展开已登记依赖，未覆盖的规则、任务特有限制、新指南和用户验收项逐项加入 extra，写明唯一名称、zsq 内相对路径与要求。用户明确排除的内容按实际范围记录，不得用扩大授权消除检查项。若范围、指南或选定版本变化，更新需求并另建记录，只复用未变且仍能核实的证据。上下文恢复后重新核对原始要求和未完成项。
 - files 必填，列出全部实际终稿，须存在且非空。无文件交付时列私有核验记录。snapshot 对每个文件计算 SHA-256，生成全部待验的 run.json。任一终稿被改动，旧记录失效，重新 snapshot 至新文件并复核。定时分镜必须写全长 seconds 和 timelines。定时提示词同样填写。每条主镜一行，以 0–3.2 秒、【0–3.2秒｜或 Markdown 表格第一列时间开头，子节拍写在行内或用项目符号。多个 timelines 须为同一剪辑的同级时间线。用户指定其他版式时，在私有目录另存从原稿核对提取的时间表，保持交付格式。不要把原参考时间或次级节拍混入主镜。
 

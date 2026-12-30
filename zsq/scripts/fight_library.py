@@ -1,0 +1,315 @@
+"""Local creative source index. Read only text/XML. Never execute package contents."""
+import argparse
+from collections import Counter
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+from impact_design import OFF
+from fight_sources import film_sections, link_cases, markdown_sections
+
+HOME = Path(os.environ.get('ZSQ_FIGHT_LIBRARY', Path.home()/'.codex/zsq-library/fight-v1'))
+FILES = {'film': '电影工业级分镜提示词生成器skill_v12.13.docx', 'hui': '会风.md',
+         'impact': '冲击帧优化器1.0(900款冲击帧).zip', 'anime': '日漫高燃打斗skill（冲击帧大招）.zip'}
+
+
+def fingerprint(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def extract(root):
+    texts, rows = {}, []
+    def add(group, key, doc, i, end, title):
+        body = '\n'.join(texts[doc][i:end]).strip()
+        rows.append(dict(id=key, group=group, doc=doc, line=i+1, end=end, title=title, text=body))
+        return rows[-1]
+    for source, name in FILES.items():
+        p = root/name
+        if source == 'hui':
+            texts[source] = p.read_text(encoding='utf-8-sig').splitlines()
+            continue
+        with ZipFile(p) as z:
+            if sum(e.file_size for e in z.infolist()) > 64*1024**2:
+                raise ValueError('资料包过大')
+            if source == 'film':
+                w = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+                tree = ET.fromstring(z.read('word/document.xml'))
+                lines = [''.join(node.text or '' for node in el.iter(w+'t')).strip() for el in tree.iter(w+'p')]
+                texts[source] = [x for x in lines if x]
+            else:
+                for file in sorted(z.namelist()):
+                    if file.endswith('.md'):
+                        texts[source+'/'+Path(file).stem] = z.read(file).decode('utf-8-sig').splitlines()
+    film_sections(texts['film'], add)
+    link_cases(rows)
+    markdown_sections(texts, add)
+    stats = Counter(r['group'] for r in rows)
+    if any(stats[k]!=n for k,n in dict(
+            move=50, case=27, extension=38, impact=907, template=5, rhythm=6,
+            formation=10, sword_array=5, manifestation=1, element=13, camera=9, ending=7, curve=5, syntax=31
+    ).items()) or len({r['id'] for r in rows}) != len(rows) or any(
+            r['group'] == 'case' and not r['related'] for r in rows):
+        raise ValueError('资料结构变化，保留旧索引 '+str(stats))
+    return dict(version=2, stats=stats, rows=rows, texts=texts, sources={k:fingerprint(root/n) for k,n in FILES.items()})
+
+
+def build(source):
+    HOME.mkdir(exist_ok=True,parents=True)
+    with tempfile.TemporaryDirectory(dir=HOME) as temp:
+        p = Path(temp)
+        for n in FILES.values():
+            shutil.copyfile(source/n,p/n)
+        data = extract(p)
+        token = sha256(json.dumps(data['sources'],sort_keys=True).encode()).hexdigest()
+        if not (HOME/token).exists():
+            p.rename(HOME/token)
+        elif any(fingerprint(HOME/token/n)!=data['sources'][k] for k,n in FILES.items()):
+            raise ValueError('原件校验异常，请核对本地副本')
+    data['archive'] = token
+    with tempfile.NamedTemporaryFile('w',encoding='utf8',dir=HOME,delete=False) as f:
+        json.dump(data,f,ensure_ascii=False)
+    Path(f.name).replace(HOME/'index.json')
+    return data['stats']
+
+
+def data():
+    return json.loads((HOME/'index.json').read_text(encoding='utf8'))
+
+
+def archive(db):
+    token = sha256(json.dumps(db['sources'], sort_keys=True).encode()).hexdigest()
+    if db['archive'] != token or any(fingerprint(HOME/token/n) != db['sources'][k]
+                                     for k, n in FILES.items()):
+        raise ValueError('本地原件与登记摘要不符，请先核对来源')
+    return HOME/token
+
+
+def rank(rows, query, group, limit=3, exclude=()):
+    """Prefer exact names and phrases. Do not pad with zero matches."""
+    words = set(re.findall(r'[a-zA-Z0-9]+|[\u4e00-\u9fff]', query))
+    pairs = set(re.findall(r'(?=([\u4e00-\u9fff]{2}))', query))
+    def score(r):
+        title, body = r['title'], r['text'][:260]
+        name = re.split(r'[·【]', title.split('】')[0])[-1]
+        exact = 100 if (len(name) >= 2 and name in query) or r['id'] in query else 0
+        single = sum(3*(k in title)+(k in body) for k in words)
+        return (exact + min(9, single)
+                + sum(15*(p in title)+4*(p in body) for p in pairs))
+    scores = [(score(r), r) for r in rows if r['group'] == group
+              and not any(x in r['text'] for x in exclude)]
+    return [r for s, r in sorted(scores, key=lambda pair: -pair[0]) if s][:limit]
+
+
+# Query cues, compatible move categories, impact images.
+WEAPONS = (
+    ('弓|箭|弩', None, '弓弦|箭|弩|穿盾'),
+    ('枪械|步枪|手枪|枪弹|枪口|机枪|狙击|子弹', None, '枪口|枪弹|子弹|弹道'),
+    ('枪|矛|戟', '枪', '枪|矛|戟|上挑'),
+    ('刀|居合|砍杀', '刀|居合', '刀|刃|斩|劈'),
+    ('剑', '剑', '剑|刺点|格挡'),
+    ('拳|腿|体术|徒手|空手|肘击|格斗', '拳|掌|体术', '拳|掌|腿|肘|踢'),
+    ('鞭|锁链|绳索|软兵|骨伞', '索|软兵', '链|丝|缠|绳'),
+    ('法术|施法|雷法|冰封|咒术', '法术|法·', '法术|雷|冰|符'),
+)
+
+
+def choose(rows, text, routes):
+    banned = []
+    def omit(match):
+        word = re.split('特效|效果|元素|造型', match[1])[0]
+        if word:
+            banned.append('龙' if '龙' in word else word)
+        return ' '
+    query = re.sub(r'(?:不要|禁止|不许|不出现|避免|不用|禁用|无需|去掉|无(?=龙|特效|配乐))'
+                   r'(?:再|出现|加入|使用|有|加|用)*([^，。；、,;\s]{1,10})', omit, text)
+    def hit(pattern):
+        return re.search(pattern, query)
+    fx = not re.search(r'(?:无|不要|禁止|禁用|不用|不加|无需|去掉)(?:任何|全部)?特效', text)
+    fixed = hit('固定机位|镜头不动|锁机位|固定镜头')
+    exclusions = bool(banned)
+    if hit('射一箭|一支箭|单箭|一箭|仅一支'):
+        banned.extend(['箭雨', '齐射', '多箭', '齐发'])
+    if hit('挡下|挡住|未穿透|不能穿|不可穿'):
+        banned.extend(['贯穿', '穿盾', '入体', '穿透'])
+    ranged = hit(WEAPONS[1][0])
+    weapons = [(kind, image) for cue, kind, image in WEAPONS if hit(cue) and not (ranged and kind=='枪')]
+    if hit('徒手|空手|拳击|拳肘') and not hit('腿|踢'):
+        query += ' 拳法'
+    if 'fast' in routes:
+        query += ' 连段'
+    if 'finisher' in routes:
+        query += ' 终结'
+    items = {}
+
+    def take(group, hint='', n=1, pool=rows):
+        selected = rank(pool, query+' '+hint, group, n, banned)
+        items.update((r['id'], r) for r in selected)
+        return selected
+
+    def method(doc, cue):
+        take('method', cue, pool=[r for r in rows if r['doc'] == doc and re.search(cue, r['title'])])
+
+    def impact():
+        if not fx or re.search(OFF, text, re.I):
+            return
+        for _, image in weapons:
+            if hit('剑阵|万剑') and image.startswith('剑'):
+                continue
+            take('impact', n=2, pool=[r for r in rows if r['group']=='impact' and
+                 re.search(image, r['title']) and (ranged or not re.search('枪口|枪弹|子弹', r['title']))])
+        cues = re.findall('法相|法阵|剑阵|领域|冰封|落雷|爆炸', query)
+        if cues:
+            for cue in dict.fromkeys(cues):
+                take('impact', cue, pool=[r for r in rows if cue in r['title']])
+        elif not weapons:
+            take('impact', n=2)
+        for doc, cue in [('frames','五级强度'), ('weapon-map','主族与取材'),
+                         ('style-color','适配矩阵|元素主色|画风与修饰')]:
+            method('impact/'+doc, cue)
+        if hit('闪|漫画|日漫'):
+            method('anime/flash-family', '配合|组合用法')
+
+    if 'impact_only' in routes:
+        impact()
+        return list(items.values())
+    if 'performance' in routes:
+        method('hui', '情绪关系映射|视线匹配|情绪六维')
+        method('hui', '文戏运镜|动线预规划|跨镜头连贯性')
+        take('rhythm', '对峙 悬念')
+        if 'creative' not in routes:
+            return list(items.values())
+
+    for kind, _ in weapons:
+        if not kind:
+            continue
+        for group in ('move', 'extension'):
+            pool = [r for r in rows if r['group'] == group
+                    and re.search(kind, r.get('discipline', r['title']))]
+            if kind == '拳|掌|体术':
+                pool = [r for r in pool if not re.search('伞柄|剑柄|刀|矛|一枪|枪杆', r['text'])]
+                if hit('拳肘|拳击|挥拳|只用拳') and not hit('腿|踢'):
+                    pool = [r for r in pool if re.search('拳|掌|肘', r['title'])]
+            if kind == '剑' and hit('剑阵|万剑|结阵|剑域'):
+                pool = [r for r in pool if re.search('剑阵|万剑|结阵|剑域',r['text'])]
+            take(group, n=1 if len(weapons)>1 else 2, pool=pool)
+
+    if fx and hit('法阵|阵法|剑阵|万剑|结阵|大阵|领域|法相|符文阵'):
+        take('formation', '阵', 2)
+        if hit('剑阵|万剑|符文'):
+            take('sword_array', '剑阵', 2)
+        if hit('法相'):
+            take('manifestation')
+        take('extension', pool=[r for r in rows if '法阵' in r.get('discipline', '')])
+    if fx and hit('法术|大招|元素|水墨|冰封|雷法|烈焰|法相|特效|火系'):
+        take('element', n=2, pool=[r for r in rows if r['group']=='element'
+                                  and set(r['title']) & set(query) & set('剑刀枪拳链雷火冰风土')])
+    cases = [r for r in rows if r['group']=='case']
+    if weapons:
+        cases = [r for r in cases if any(re.search(cue, r['title']) for _, cue in weapons)]
+    if hit('拳肘|拳击|挥拳|只用拳') and not hit('腿|踢'):
+        cases = [r for r in cases if not re.search('腿|踢', r['title'])]
+    selected = take('case', n=2, pool=cases)
+    links = {key for row in selected for key in row.get('related', [])}
+    take('syntax', pool=[r for r in rows if r['id'] in links])
+    cue = '群体结构' if hit('剑阵|群战|军阵|万剑') else ('打击反馈' if hit('命中|重击') else '运镜')
+    if fixed:
+        cue = '打击反馈'
+    take('syntax', cue, pool=[r for r in rows if cue in r['title']])
+    if hit('箭|弓|弩'):
+        cue = '弹道'
+    elif hit('法相|大阵|剑阵|万剑|规模|巨物'):
+        cue = '规模'
+    else:
+        cue = '高速位移' if 'fast' in routes else '命中'
+    if not fixed:
+        take('camera', cue, pool=[r for r in rows if cue in r['title']])
+    if 'finisher' in routes or hit('收束|结局|收势|收尾'):
+        take('ending', '收束')
+    take('curve', '攻防转换' if 'multi' in routes else '单挑')
+    take('rhythm', '连击' if 'fast' in routes else '蓄力 爆发', 2)
+    method('hui', '动线预规划|跨镜头连贯性' if 'multi' in routes or hit('固定机位|固定镜头') else '机位被动|运镜舒适度')
+    method('anime/principles', '三阶升级|唯一性' if 'finisher' in routes else '超载|容量上限|环境反馈|动画力学')
+    choices = [('TA', not fixed and hit('一镜到底|长镜穿越')), ('TB', 'finisher' in routes or hit('高燃|升级')),
+               ('TC', hit('拆条|分段生成|多段生成')), ('TD', 'multi' in routes or hit('攻防|连击|对打')),
+               ('TE', exclusions and not fixed)]
+    for key, enabled in choices:
+        if enabled:
+            take('template', key, pool=[r for r in rows if r['id']==key])
+    if 'vfx' in routes or 'finisher' in routes or hit('命中|冲击帧|重击|碰撞|贯穿|破防|穿盾'):
+        impact()
+    return list(items.values())
+
+
+def select(text, routes):
+    if not (HOME/'index.json').exists():
+        return dict(state='local-guides', items=[], note='本机未装私有库，按创作指南原创并注明未调库')
+    try:
+        db = data()
+    except (OSError, ValueError):
+        return dict(state="local-guides", items=[], note="私有索引不可读，按原创方法工作，检查本地原件后重新 build")
+    if not isinstance(db, dict) or not isinstance(db.get('rows'), list):
+        return dict(state="local-guides", items=[], note="私有索引结构异常，请先核实原件并重新 build")
+    if db.get('version') != 2:
+        return dict(state='local-guides', items=[], note='旧索引未使用，可执行 fight_library.py rebuild 迁移')
+    items = choose(db['rows'], text, routes)
+    return dict(state='indexed', library=fingerprint(HOME/'index.json'), items=[
+        {**{k:v for k,v in row.items() if k!='text'}, 'chars':len(row['text']),
+         'excerpt':row['text'][:420]} for row in items])
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('action',choices=['build','rebuild','status','search','show','find'])
+    ap.add_argument('value',nargs='?',default='')
+    ap.add_argument('--group')
+    ap.add_argument('--limit',type=int,default=6)
+    ap.add_argument('--doc')
+    a=ap.parse_args()
+    if a.action=='build':
+        if not a.value:
+            ap.error("请指定四份原件目录")
+        print(build(Path(a.value)))
+        return
+    if not (HOME/"index.json").is_file():
+        ap.error("未安装私有资料。可直接使用创作指南，或用 build 指定原件目录。")
+    db=data()
+    if a.action=='rebuild':
+        print(build(archive(db)))
+        return
+    if a.action=='status':
+        if db.get('version')!=2:
+            ap.error('旧索引，请先执行 rebuild')
+        if extract(archive(db)) != {k:v for k,v in db.items() if k!='archive'}:
+            raise ValueError('索引与原件不一致')
+        print('OK',db['stats'],len(db['texts']),'documents')
+    if a.action=='find':
+        found=0
+        for doc,lines in db['texts'].items():
+            if a.doc and doc!=a.doc: continue
+            for i,line in enumerate(lines,1):
+                if a.value in line:
+                    print(doc,i,line)
+                    found+=1
+                    if found>=a.limit: return
+    if a.action=='search':
+        for g in ([a.group] if a.group else db['stats']):
+            for r in rank(db['rows'],a.value,g,a.limit):
+                print(g,r['id'],r['title'],r['text'][:100])
+    if a.action=='show':
+        r=next((x for x in db['rows'] if x['id']==a.value),None)
+        if not r: ap.error('unknown id')
+        print(r['doc'],r['line'],r['text'])
+        if r.get('related'):
+            print('关联条目（show ID）')
+            for linked in db['rows']:
+                if linked['id'] in r['related']:
+                    print(linked['id'],linked['title'])
+
+
+if __name__=='__main__':
+    main()

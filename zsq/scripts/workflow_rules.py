@@ -1,28 +1,31 @@
 """Stage-specific ZSQ checks. Only active dependencies are expanded."""
 import re
 
+from impact_design import FRAME, OFF
+
 AI = "subskills/zsq-ai-production/"
 FIGHT = "subskills/zsq-fight/"
 AR = AI + "references/"
 FR = FIGHT + "references/"
-STAGES = {"task", "board", "prompt", "design", "review", "generate", "technical"}
+STAGES = {"task", "script", "board", "prompt", "design", "review", "generate", "technical"}
 # A rule lists dependencies, local references, and observable obligations.
 RULES = {
     "base": ([], ["SKILL.md"], {
         "scope": "核对原始目标、保留项、禁止项与本轮边界",
         "audit": "从原始需求反查遗漏，说明复核依据及仍待实测的边界",
     }),
+    "script": (["media"], [], {"story": "动作目标、戏剧冲突、转折和最后的可见局面"}),
     "task": ([], [], {"verify": "交付物与实际验证结果"}),
     "media": ([], [AI + "SKILL.md"], {"inputs": "沿用的版本、素材职责和本阶段交付目标"}),
     "plan": (["media"], [AR + "models.md", AR + "continuity.md"], {
         "model": "生成用方案核对模型能力、规格及尚未证实的限制",
         "join": "生成方式与理由，切点、机位、动作起止及接镜状态",
     }),
-    "board": (["plan", "visual"], [AR + "shot-workflow.md"], {
-        "shots": "逐镜职责、景别、焦点、主运镜及静音或声音安排",
+    "board": (["plan", "visual"], [AR + "shot-workflow.md", "references/prompt-templates.md"], {
+        "shots": "逐镜核对职责与起幅、景别焦点和主运镜、动作节拍、适用特效、反馈与承接、静音或声音安排",
     }),
     "prompt": (["plan"], ["references/prompt-templates.md"], {
-        "prompt": "最终可复制正文与输入引用、动作边界一致",
+        "prompt": "按任务选择统一架构或专用格式，最终可复制正文与输入引用、镜内时序和动作边界一致",
     }),
     "design": (["media", "art"], [], {}),
     "review": (["media", "visual"], [], {"review": "实看素材，按适用项附位置、偏差和影响"}),
@@ -44,13 +47,25 @@ RULES = {
     "vertical": ([], [AR + "playable-ad.md"], {"opening": "首帧触发、前三秒变化与安全区"}),
     "ad": ([], ["subskills/zsq-ad-analysis/SKILL.md"], {"ad": "实看参考、时间点、可迁移节奏和原创边界"}),
     "vfx": ([], ["references/prompt-templates.md", "references/vfx-prompts.md"], {
-        "fx": "特效量级、载体、主导粒子、释放与消散",
+        "fx": "按允许范围核对特效量级、载体与轨迹归属、释放与消散，按景别检查五维描述、主导粒子和跨镜残留，大型效果另查空间分层，禁用时核实未添加",
     }),
     "fight": (["media"], [FIGHT + "SKILL.md", FR + "choreography-engine.md",
                            FR + "camera-animation.md", FR + "fights.md"], {
         "style": "已选打法、角色目标与双方行动差异",
         "cause": "发起、接触或落空、对方反应、位移和下一拍",
     }),
+    "performance": (["media"], [AR + "scene-performance.md"], {
+        "acting": "用动作或视线外显关系变化，检查观众何时看懂、剪点如何交还视线",
+    }),
+    "impact_only": (["vfx"], [FR + "impact-design.md"], {
+        "locked_action": "只处理既有接触点，核对原动作、机位、时序和出画状态未变",
+    }),
+    "creative": (["fight"], [FR + "creative-direction.md", FR + "director-methods.md",
+                             AR + "scene-performance.md", FR + "impact-design.md"], {
+        "composition": "从双方目标和不同获胜路径选取动作与镜头句法，说明取舍及本场改造",
+        "rhythm": "给出快慢、主视觉与收束，检查命中时机、遮挡和余势，按需留峰值",
+    }),
+    "variation": (["creative"], [], {"contrast": "脱掉镜头与光效，比较相邻和回归招式的受力、应对与局面变化"}),
     "combat_review": (["fight", "visual"], [AR + "review-checklist.md"], {
         "exchange": "连续攻防与可感知信号",
         "tension": "张力与对手可选空间变化",
@@ -74,16 +89,19 @@ RULES = {
     "ae": ([], ["subskills/zsq-ae/SKILL.md"], {"ae": "工程、图层、渲染或交接检查"}),
     "openmontage": ([], ["subskills/zsq-openmontage/SKILL.md"], {"edit": "时间线与剪辑交接核对"}),
 }
+SINGLE = r"只(?:有|做|写|拍|出|射|打)?一(?:击|招|刀|枪|箭|拳)|单次(?:命中|攻击)|单击(?:特写|被挡)|一击即止|仅一招|一招定胜负|射一箭|单箭|不能再添招"
+PROJECTILE = r"射箭|拉弓|弓箭|弓手|射一箭|穿盾|弩|箭雨|远射"
+
 # These signals supplement the agent's semantic selection, never grant permission.
 SIGNALS = {
-    "command": r"挥令|挥手下令|手一挥|下令|发令",
-    "fight": r"打斗|打戏|战斗|武打|攻防|交锋|对攻|对决|格挡|突刺|连斩|盾阵|反击|击飞|劈砍|群战|对敌|破阵|轰击|对地.{0,4}打击|齐射|劈杀|清场|大招",
-    "ability": r"长枪|持枪|双刀|兵器|武器|挥剑|施法|刀波|法术|落雷|雷暴|雷击",
-    "multi": r"多人|群战|敌军|敌人|敌阵|士兵|盾兵|围攻|多机位|多镜|首尾帧",
+    "command": r"挥手(?:后|才|即|之后).{0,9}(?:打击|攻击|射击|落雷|齐射|轰击)|挥令|挥手下令|手一挥|下令|发令",
+    "fight": r"射箭|拉弓|弓手.{0,6}射|射一箭|箭雨|穿盾|远射|万剑|剑阵|法相降临|对轰|施法对撞|拳脚|挥拳|近身搏斗|破防|武戏|双将试武|徒手对练|对练|地空连击|回马枪|挑枪|贴地冲杀|砍杀|冲杀|暴气震|震死|连招|连击|对刺|枪战对决|过招|交战|打斗|打戏|战斗|武打|攻防|交锋|对攻|对决|打一场(?=$|[\s，。！？、,.!?])|打起来|打成一团|对打|交手|贴身连打|兵器戏|格挡|突刺|连斩|盾阵|反击|击飞|劈砍|群战|对敌|破阵|轰击|对地.{0,4}打击|齐射|劈杀|清场|大招",
+    "ability": PROJECTILE + r"|剑阵|万剑|法相|挑枪|回马枪|蛇矛|枪尖|暴气|冰封|长枪|持枪|双刀|兵器|武器|挥剑|施法|刀波|刀光|刀枪|剑气|法术|落雷|雷暴|雷击",
+    "multi": r"两名|二人|对轰|双将|双方|所有人|全军|多人|双人|两人|他俩|这俩|群战|敌军|敌人|敌阵|士兵|盾兵|围攻|反打|多机位|多镜|首尾帧",
     "motion": r"出场|登场|亮相|跃起|一跃|悬浮|悬停|下令|发令|挥手|手一挥|动效|转场",
-    "vfx": r"特效|风暴|能量|爆发|冰封|落雷|雷暴|雷击|雷霆|爆炸|刀波|法术|vfx",
-    "finisher": r"大招|终击|终结技|清场|地图炮",
-    "fast": r"快打|高频对攻|高速对攻|连续抢攻",
+    "vfx": r"冲击帧|闪帧|剑阵|法相|暴气|爆气|特效|风暴|能量|爆发|冰封|落雷|雷暴|雷击|雷霆|爆炸|刀波|刀光|剑气|光效|粒子|冲击波|两道光|拖着光|炸开|气浪|烟尘|法术|vfx",
+    "finisher": r"震死所有人|冰封战场|全场冻裂|最后.{0,8}(?:暴气|爆气|摧毁)|重坠一击|大招|终击|末击|终结技|清场|地图炮",
+    "fast": r"极速破阵|高速连击|快打|高频对攻|高速对攻|高速贴身连打|连续抢攻",
     "vertical": r"竖屏|竖版|9\s*[:：∶]\s*16",
     "art": r"场景设计|换场景|光影|美术|画风|色调|暗黑",
     "role": r"原设|设定图|角色一致|人物展示|换角|换皮",
@@ -104,15 +122,43 @@ def expand(brief):
             todo.add("bingchuan")
         if re.search(r"即梦|dreamina", text, re.I):
             todo.add("jimeng")
-    if stage in {"board", "prompt", "review", "design"}:
-        hits = {name for name, pattern in SIGNALS.items() if re.search(pattern, text, re.I)}
+    request = brief["request"]
+    writing = stage in {"script", "board", "prompt"}
+    directed = {"creative", "variation", "performance", "impact_only"}
+    if not writing and directed.intersection(features):
+        raise ValueError("创作项仅用于剧本、分镜和提示词")
+    fixed = re.search(r"(?:只|仅)(?:改|换|调|调整|修|替换|修改|优化)(?:一下|了)?(?:角色|人|角|衣|光|背景|场景|特效|镜头|机位|发型|颜色|运镜|音效|字幕|配乐|原设|脸|主角)|原位换角|动作(?:完全)?不变|保留原动作|不(?:动|改)(?:原有|原)?(?:动作|编排)|照稿执行|只改这个|就改这个", request)
+    add_hit = re.search(r"(?:只|仅|给这段|原文|原稿)[^。；\n]{0,22}(?:加|补|改|优化|强化|调整|设计)(?:一下|上)?(?:水墨|局部|单色|黑白)?(?:冲击帧|闪帧|命中帧)", request)
+    hit = re.search(FRAME, request, re.I)
+    no_hit = re.search(OFF, request, re.I)
+    local_hit = add_hit or (fixed and re.search(r"(?:加|补|调|改|优化|强化|设计).{0,5}(?:冲击帧|命中帧|闪帧|黑白闪)",request))
+    effect_edit = "impact_only" in features or (hit and local_hit and not no_hit)
+    if writing and effect_edit:
+        todo.add("impact_only")
+    if no_hit and hit and not re.search("新编|重写|重新设计|写一|编一|给我一", request) and re.search("去掉|取消|删", request):
+        fixed = True
+    if (fixed or effect_edit) and directed.intersection(features) - {"impact_only"}:
+        raise ValueError("保留原编排时不能同时要求重编，请核对 features")
+    if no_hit and "impact_only" in features:
+        raise ValueError("未允许冲击帧，请核对 features")
+    if stage in {"script", "board", "prompt", "review", "design"}:
+        routed = re.sub(r"(?:不要|不用|没有|无需|不做|去掉|取消|不加|禁止|禁用|不|无)(?:打斗|打戏|战斗|武打|交手|对打|大招|攻防|连击|冲击帧|闪帧|特效)", "", text)
+        hits = {name for name, pattern in SIGNALS.items() if re.search(pattern, routed, re.I)}
         if stage == "design" or not (hits | todo).intersection({"fight", "fast", "finisher"}):
             hits -= {"ability", "multi", "fast", "fight", "finisher", "command"}
+        action = (hits | todo) & {"fight", "fast", "finisher", "creative", "variation", "ability", "multi", "combat_review"}
+        if writing and not fixed and not effect_edit and not no_hit and hit and not action and "performance" not in todo:
+            todo.add("impact_only")
+            effect_edit = True
+        if writing and not fixed and not effect_edit and not action:
+            if stage == "script" or re.search("文戏|对白|对话|对手戏|微表情|眼神|人物调度|表演|潜台词|情绪戏",routed):
+                todo.add("performance")
         todo |= hits
         requested = re.sub(r"(?:不(?:要|用|需要|写|做|出)|无需|别|跳过)(?:再)?(?:分镜|提示词)", "", brief["request"])
         if stage == "prompt" and "分镜" in requested and not re.search(r"只.{0,2}提示词", requested):
             todo.add("board")
-        if stage == "board" and "提示词" in requested and not re.search(r"只.{0,2}分镜", requested):
+        paired = re.search(r"分镜(?:表)?\s*[和及与、+＋]\s*(?:可复制的?)?(?:正文|提示词)", requested)
+        if stage == "board" and (paired or ("提示词" in requested and not re.search(r"只.{0,2}分镜", requested))):
             todo.add("prompt")
     seen, guides, checks = set(), {"SKILL.md", "references/workflow.md"}, {}
     while todo:
@@ -124,12 +170,21 @@ def expand(brief):
         todo.update(deps)
         guides.update(paths)
         checks.update(items)
-        if key == "fight" and stage in {"board", "prompt", "review"}:
-            todo.add("combat_review")
-            if stage in {"board", "prompt"}:
-                guides.add(FR + "prompt-formats.md")
+        if key == "fight" and stage in {"script", "board", "prompt", "review"}:
+            if stage != "script":
+                todo.add("combat_review")
+            if stage in {"script", "board", "prompt"}:
+                if stage != "script":
+                    guides.add(FR + "prompt-formats.md")
+                if not fixed and not effect_edit:
+                    todo.add("creative")
+                    single = re.search(SINGLE, text)
+                    if not single and (re.search(r"打斗|过招|对打|攻防|交锋|多招|连[击招斩打]|来回|连环|轮番|反击|变招|破阵|不要重复|别重复|单调|不同招|动作.{0,4}(?:一样|重复)",text) or "fast" in todo | seen):
+                        todo.add("variation")
                 if "board" in seen | todo or re.search(r"[2-9二三四五六七八九十两]镜|参考视频|运镜参考", text):
                     todo.add("multi")
-                if re.search(r"(可灵|kling)\s*4\.5", text, re.I):
+                if stage != "script" and re.search(r"(可灵|kling)\s*4\.5", text, re.I):
                     todo.add("kling45")
+    if seen.intersection(directed):
+        guides.add(FR + "creative-direction.md")
     return sorted(seen), sorted(guides), dict(sorted(checks.items()))

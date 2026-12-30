@@ -10,7 +10,7 @@ import sys
 from workflow_rules import expand
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines"}
+FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines", "preserve"}
 SPAN = re.compile(r"^\s*(?:\|\s*|【|\[)?(\d+(?:\.\d+)?)\s*(?:秒|s)?\s*[-–—~至到]\s*"
                   r"(\d+(?:\.\d+)?)\s*(?=秒|s|\||｜|】|\]|\s|$)", re.I | re.M)
 
@@ -70,10 +70,25 @@ def plan(brief):
         seconds = brief.get("seconds")
         require(type(seconds) in (int, float) and math.isfinite(seconds) and seconds > 0, "需要正数 seconds")
         require(timed and set(timed) <= set(brief.get("files", [])), "须在 files 和 timelines 指定时间线文件")
+    if "preserve" in brief:
+        phrases = brief["preserve"]
+        require(isinstance(phrases, list) and phrases and all(map(string, phrases)), "preserve 应按原文顺序列出受保护片段")
+        require({"creative", "impact_only", "performance"}.intersection(routes), "只在创作或冲击帧编辑阶段指定 preserve")
     signature = digest(json.dumps(brief, sort_keys=True, allow_nan=False).encode())
-    return {"version": 1, "brief_sha256": signature, "routes": routes, "guides": docs,
+    result = {"version": 1, "brief_sha256": signature, "routes": routes, "guides": docs,
             "checks": {key: dict(rule=rule, status="pending", file="", quote="", result="")
                        for key, rule in checks.items()}}
+    if {"creative", "performance", "impact_only"}.intersection(routes):
+        from directing import compose
+        from fight_library import select
+        text = brief["request"] + "\n" + brief.get("context", "").replace("\n", " ")
+        result["director"] = compose(brief, routes, text)
+        sources = select(text, routes)
+        if "creative" in routes:
+            result["creative"] = sources
+        else:
+            result["director"]["sources"] = sources
+    return result
 
 
 def local(folder, name):
@@ -109,21 +124,24 @@ def file_hash(path):
 def snapshot(brief, record, folder, protected=()):
     """Start a fresh, pending review for one immutable set of deliverables."""
     fresh = plan(brief)
-    for key in ("brief_sha256", "guides", "version", "routes"):
-        require(record.get(key) == fresh[key], "计划已变化，须重新规划")
+    for key in ("brief_sha256", "guides", "version", "routes", "creative", "director"):
+        require(record.get(key) == fresh.get(key), "计划已变化，须重新规划")
     fresh["sha256"] = {}
     for name in brief["files"]:
         path = local(folder, name)
         require(path not in protected, "执行表不能充当交付物")
         fresh["sha256"][name] = file_hash(path)
+    if "director" in fresh:
+        from fight_review import empty_review
+        fresh["direction"] = empty_review(brief, fresh)
     return fresh
 
 
 def verify(brief, record, folder, protected=()):
     expected = plan(brief)
     problems, texts, results, citations = [], {}, set(), set()
-    for key in ("version", "brief_sha256", "routes", "guides"):
-        if record.get(key) != expected[key]:
+    for key in ("version", "brief_sha256", "routes", "guides", "creative", "director"):
+        if record.get(key) != expected.get(key):
             problems.append(key + " 与需求或本地指南不一致，请重新规划")
     actual = record.get("checks")
     require(isinstance(actual, dict), "缺 checks")
@@ -167,14 +185,17 @@ def verify(brief, record, folder, protected=()):
             problems.append(f"{key}: {exc}")
     if len(actual) > 2 and len(citations) == 1 and len(results) == len(actual):
         problems.append("所有检查共用同一处引文，请按项引用实际依据")
+    if "director" in expected:
+        from fight_review import inspect
+        problems.extend(inspect(brief, expected, record, folder))
     return problems
 
 
 def restore(brief, record):
     """Restore plan fields without certifying any work or reusing a stale plan."""
     fresh = plan(brief)
-    for key in ("brief_sha256", "guides", "version"):
-        require(record.get(key) == fresh[key], "需求或指南变动，请另建记录")
+    for key in ("brief_sha256", "guides", "version", "creative", "director"):
+        require(record.get(key) == fresh.get(key), "需求或指南变动，请另建记录")
     if "sha256" in record:
         fresh["sha256"] = record["sha256"]
     items = record.get("checks")
@@ -185,6 +206,9 @@ def restore(brief, record):
             for field in ("file", "quote", "result", "status"):
                 if field in old:
                     spec[field] = old[field]
+    if "director" in fresh:
+        from fight_review import empty_review
+        fresh["direction"] = empty_review(brief, fresh)
     return fresh
 
 

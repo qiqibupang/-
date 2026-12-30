@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(os.environ.get("ZSQ_ROOT", Path(__file__).resolve().parents[1] / "zsq"))
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -18,6 +19,13 @@ class WorkflowTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
+        # Isolate both in-process and CLI tests from a developer's optional archive.
+        offline = self.dir / "absent"
+        import fight_library
+        for ctx in (patch.object(fight_library, "HOME", offline),
+                    patch.dict(os.environ, ZSQ_FIGHT_LIBRARY=str(offline))):
+            ctx.start()
+            self.addCleanup(ctx.stop)
         self.brief = dict(stage="board", request="完善武将出场分镜和提示词，悬浮挥手后持续对地面打击",
                           context="竖屏，长枪，角色原设，群战，暗黑风暴大招",
                           seconds=12, files=["分镜.md", "正向.txt"], timelines=["分镜.md", "正向.txt"])
@@ -32,6 +40,8 @@ class WorkflowTests(unittest.TestCase):
 
     def complete(self):
         # Synthetic evidence tests structure, never judges creative quality.
+        self.record["direction"] = dict(file="分镜.md", fallback="把手势、落雷和倒旗安排在相继三拍",
+                                        moments=dict(cue="左手下令", response="雷击盾阵", result="旗杆落下"))
         for key, item in self.record["checks"].items():
             quote = "左手下令" if key == "motion" else "双脚蹬地后升空"
             item.update(status="pass", file="分镜.md", quote=quote, result="离线测试结论 " + key)
