@@ -1,0 +1,7 @@
+interface:
+  display_name: "冲击帧七族配色"
+  short_description: "逐帧把动作文案翻成冲击帧提示词：七族定画面、画风定笔触、元素定配色"
+  default_prompt: "使用 $impact-frame-palette 给这段打斗文案加冲击帧，按七族出画面语法与画风配色"
+
+policy:
+  allow_implicit_invocation: true

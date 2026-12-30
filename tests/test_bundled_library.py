@@ -1,0 +1,83 @@
+"""Bundled fight references and legacy library selection. No user files required."""
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(os.environ.get('ZSQ_ROOT', Path(__file__).resolve().parents[1] / 'zsq'))
+sys.path.insert(0, str(ROOT / 'scripts'))
+import fight_library as library
+import workflow
+
+
+class BundledLibraryTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        home = self.root / 'private'
+        ctx = patch.multiple(library, HOME=home, DEFAULT_HOME=home)
+        ctx.start()
+        self.addCleanup(ctx.stop)
+        self.brief = dict(request='双刀对长枪，竖屏高速追击打斗，最后一击带冲击帧',
+                          stage='prompt', files=['out.md'])
+
+    def test_sources_and_legacy_ids(self):
+        files = [p for p in library.BUNDLE.rglob('*') if p.is_file()]
+        self.assertFalse(any(p.name == 'SKILL.md' or p.suffix in {'.zip', '.docx'} for p in files))
+        db = library.data()
+        self.assertEqual(len(db['texts']), 22)
+        self.assertEqual(len(db['texts']['film']), 6788)
+        self.assertEqual(len(db['rows']), 1725)
+        self.assertEqual(db['stats']['impact'], 907)
+        rows = {row['id']: row for row in db['rows']}
+        for key, word in [('M5007', '裂地'), ('X5564', '黑金雷龙'), ('F1-30', '上挑'),
+                          ('TD', '打斗动作设计'), ('hui-1865', '机位被动')]:
+            self.assertIn(word, rows[key]['title'])
+        self.assertFalse(library.HOME.exists())
+
+    def test_fusion_and_independent_from_clean_install(self):
+        plan = workflow.plan(self.brief)
+        sources = plan['creative']
+        self.assertEqual(sources['library'], library.BUNDLE_SHA256)
+        self.assertEqual({i['doc'].split('/')[0] for i in sources['items']}, set(library.FILES))
+        for group in ('move', 'extension'):
+            kinds = [i.get('discipline', i['title']) for i in sources['items'] if i['group'] == group]
+            for weapon in ('枪', '刀'):
+                self.assertTrue(any(weapon in kind for kind in kinds))
+        original = workflow.plan(dict(self.brief, approach='external'))
+        self.assertNotIn('director', original)
+        paths = original['creative']['originals']
+        self.assertEqual(set(paths), set(library.FILES))
+        for key, entry in paths.items():
+            path = Path(entry['path'])
+            self.assertEqual(path, library.BUNDLE / library.BUNDLED[key])
+            self.assertEqual(library.bundle_digest(path), entry['sha256'])
+        self.assertFalse(library.HOME.exists())
+
+    def test_private_index_keeps_priority(self):
+        library.HOME.mkdir()
+        index = library.HOME / 'index.json'
+        index.write_text(json.dumps(dict(version=2, rows=[])), encoding='utf8')
+        self.assertEqual(library.select('长枪', [])['library'], library.fingerprint(index))
+        self.assertEqual(library.bundled_data()['archive'], 'bundled')
+        with patch.object(library, 'HOME', self.root / 'other'):
+            self.assertEqual(library.select('长枪', [])['state'], 'local-guides')
+
+    def test_line_endings_and_missing_file(self):
+        dest = self.root / 'library'
+        shutil.copytree(library.BUNDLE, dest)
+        hui = dest / 'hui.md'
+        hui.write_bytes(hui.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+        with patch.object(library, 'BUNDLE', dest):
+            self.assertEqual(library.data()['archive'], 'bundled')
+            (dest / 'film/04-combat.md').unlink()
+            with self.assertRaisesRegex(ValueError, '内置知识库'):
+                library.data()
+            self.assertEqual(library.select('长枪', [])['state'], 'local-guides')
+            with self.assertRaises(ValueError):
+                workflow.plan(dict(self.brief, approach='external'))
