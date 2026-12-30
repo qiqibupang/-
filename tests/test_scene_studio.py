@@ -87,45 +87,41 @@ class SceneTests(unittest.TestCase):
         self.assertTrue(all("固定机位" in s["camera"]["movement"] for s in scene["shots"]))
 
     def test_no_misrepresentation_without_originals(self):
-        with self.assertRaisesRegex(ValueError, "本机原件"):
-            workflow.plan(dict(self.brief, approach="external"))
         self.assertEqual(self.plan["creative"]["state"], "local-guides")
+        self.assertIn("director", self.plan)
 
-    def test_independent_path_never_runs_fusion(self):
-        db = dict(sources={k:"example" for k in library.FILES})
-        with patch.object(library, "data", return_value=db), patch.object(library, "archive", return_value=self.root), \
-             patch.object(library, "select", side_effect=AssertionError), patch("directing.compose", side_effect=AssertionError):
-            p = workflow.plan(dict(self.brief, approach="external"))
-            self.assertNotIn("director", p)
-            self.assertEqual(len(p["creative"]["originals"]), 4)
-            self.assertNotIn("variation", p["routes"])
+    def test_retired_modes_never_bypass_fusion(self):
+        for old in ["external", "zsq", "compare"]:
+            with self.assertRaisesRegex(ValueError, "仅支持融合版"):
+                workflow.plan(dict(self.brief, approach=old))
+        for label in ["独立版", "只用原版", "只用外部原版", "外部原件独立创作", "融合版"]:
+            p = workflow.plan(dict(self.brief, request=label + "，写两人的长枪交锋"))
+            self.assertIn("director", p)
+            self.assertIn("creative", p["routes"])
+            self.assertNotIn("external", p["routes"])
 
-    def test_render_and_compare(self):
-        path = self.root / "second.txt"
-        path.write_text(DRAFT, encoding="utf8")
-        data = template(self.plan, path)
-        data["external_file"] = path.name
+    def test_render_fusion(self):
+        data = template(self.plan)
         for i, row in enumerate(data["shots"]):
+            self.assertNotIn("take", row)
             row["internal"] = dict(opening="窄巷", camera="侧面全景", action="棍端撞上护腕",
-                                    accent="手腕震动", result="长枪架住", handoff="护腕移出")
+                                   accent="手腕震动", result="长枪架住", handoff="护腕移出")
             row["reason"] = ["近距离保留棍尖的危险距离", "让两个握点同时进入画面", "保留停止与重新对望的全过程"][i]
-            row["take"] = ("external", "blend", "zsq")[i]
-        data["shots"][1].update(prose="过肩看短棍，棍端撞上护腕，手腕震动。长枪架住。",
-                                from_zsq="手腕震动", from_external="棍端撞上护腕")
-        data["shots"][2]["prose"] = "侧面全景，两人滑退，对望。"
-        text = render(self.plan, data, path)
+            row["prose"] = DRAFT.splitlines()[i].split(" ", 1)[1]
+        text = render(self.plan, data)
         self.assertNotIn("人物动作｜", text)
         self.assertIn("守方后仰", text)
         self.assertNotIn("全过程", text)
         (self.root/"draft.json").write_text(json.dumps(data), encoding="utf8")
         (self.root/"out.txt").write_text(text, encoding="utf8")
-        brief = dict(self.brief, studio="draft.json", files=["draft.json", path.name, "out.txt"])
+        brief = dict(self.brief, studio="draft.json", files=["draft.json", "out.txt"])
         self.assertFalse(validate_delivery(brief, self.plan, self.root))
         (self.root/"out.txt").write_text(text+"变动", encoding="utf8")
         self.assertTrue(validate_delivery(brief, self.plan, self.root))
-        path.write_text("被篡改", encoding="utf8")
-        with self.assertRaisesRegex(ValueError, "独立稿"):
-            render(self.plan, data, path)
+        for legacy in ("external", "blend", "zsq"):
+            data["shots"][0]["take"] = legacy
+            with self.assertRaisesRegex(ValueError, "重新生成"):
+                render(self.plan, data)
 
     def test_repeat_flat_camera_and_omitted_shift(self):
         timeline = ("0–2秒 后仰躲开，刀锋掠过，削断树枝。\n"
@@ -143,13 +139,9 @@ class SceneTests(unittest.TestCase):
             flat = flat.replace(phrase, "同一全景平拍。")
         self.assertTrue(inspect_shots(scene, flat))
 
-    def test_missing_timeline_and_silent_fallback(self):
+    def test_missing_timeline(self):
         with self.assertRaisesRegex(ValueError, "timelines"):
             workflow.plan(dict(request=self.brief["request"], context=STORY, stage="prompt", files=["a"]))
-        with self.assertRaisesRegex(ValueError, "原件"):
-            workflow.plan(dict(self.brief, request="只用原版外部 Skill 独立写打斗"))
-        with self.assertRaisesRegex(ValueError, "创作"):
-            workflow.plan(dict(self.brief, request="原位换角", approach="external"))
 
     def test_untimed_script_does_not_force_camera(self):
         p = workflow.plan(dict(request="写两人短棍交手的剧情", stage="script", files=["a"]))

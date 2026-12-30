@@ -5,7 +5,7 @@ description: AI 媒体任务总入口。美术定调、设计评审、商业动�
 
 # AI 制作流程
 
-新编武戏启动[逐镜导演](../zsq-fight/references/scene-studio.md)，分镜保留六栏信息，实际投词按动作顺序写自然句。另要原版时在[独立入口](../zsq-fight/references/independent.md)先单独写完原稿。只写文字不提交。
+新编武戏走[逐镜导演](../zsq-fight/references/scene-studio.md)的融合流程，内部保留六栏信息，实际投词按动作顺序写自然句。只写文字不提交。
 
 全能参考、多镜分组、参考冲突、剪点检测及局部返工只读[镜头流程](references/shot-workflow.md)对应小节。GPT 首次接到配乐、配音、音效等实际生成请求时，首条回复必须先问用户是否需要实际生成新音频（首次命令不算答复），待明确确认后才启用，含视频自带声，详见[声音确认](references/sound.md#生成前确认)。
 
@@ -56,7 +56,7 @@ description: AI 媒体任务总入口。美术定调、设计评审、商业动�
 
 ## 战斗资产自动分流
 
-新编剧情、关系表演和文武转换先看[表演与节奏](references/scene-performance.md)，按[创作记录](../zsq-fight/references/creative-direction.md)核对导演安排。打斗和大招同时走[动作导演](../zsq-fight/references/director-methods.md)，仅加冲击帧保留原调度。
+新编剧情、人物展示、转场、空镜和文武转换先由[叙事导演](../zsq-director/SKILL.md)安排场面、视点和接镜。涉及人物关系时再看[表演与节奏](references/scene-performance.md)。打斗和大招同时走[动作导演](../zsq-fight/references/director-methods.md)，仅加冲击帧保留原调度。
 
 触发条件和执行规则以 [zsq-fight](../zsq-fight/SKILL.md) 开头的描述为准，本页不重复维护词表。命中时先读 zsq-fight，它优先约束动作因果、空间轴、镜头职责和连续状态，再进入人物、场景、参考图、视频生成或后期步骤。
 

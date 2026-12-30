@@ -1,5 +1,6 @@
 """Install zsq and its per-user session entry. Requires Python 3.10+."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -49,6 +50,12 @@ def install(home, host, media):
     path, text = session_entry(home, host)
     if media and any((dest / key).exists() for key in ENGINE):
         raise RuntimeError(f"{dest} already contains full project rules. Use a clean destination to avoid deleting them.")
+    # Retire only the unmodified legacy guide. Preserve customized files.
+    old = dest / "subskills/zsq-fight/references/independent.md"
+    if old.is_file() and not old.is_symlink() and old.resolve().is_relative_to(dest.resolve()):
+        digest = hashlib.sha256(old.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        if digest == "3ca499e65a3602d448b326bd224ba897757a40fbcd04835a9192eb8459a91eb1":
+            old.unlink()
     files = [f for f in ROOT.rglob("*") if f.is_file() and
              f.suffix in {".md", ".yaml", ".py"} and not f.is_symlink()
              and f.relative_to(ROOT).parts[0] in {"SKILL.md", "agents", "subskills", "references", "scripts"}]
@@ -62,6 +69,8 @@ def install(home, host, media):
         data = src.read_bytes()
         if media and key.as_posix() == "SKILL.md" and "## 工程与预演" in data.decode():
             data = media_text(data.decode()).encode()
+        if media and key.as_posix() == "references/ai-media.md":
+            data = data.replace("[白模运动参考的分层导出](blender.md)和".encode(), b"")
         if media and key.as_posix() == "agents/openai.yaml":
             data = data.decode().replace("媒体、后期或工程技能", "媒体制作与后期技能").encode()
         if target.exists() and target.read_bytes() == data:

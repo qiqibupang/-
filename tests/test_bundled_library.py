@@ -40,7 +40,7 @@ class BundledLibraryTests(unittest.TestCase):
             self.assertIn(word, rows[key]['title'])
         self.assertFalse(library.HOME.exists())
 
-    def test_fusion_and_independent_from_clean_install(self):
+    def test_fusion_from_clean_install(self):
         plan = workflow.plan(self.brief)
         sources = plan['creative']
         self.assertEqual(sources['library'], library.BUNDLE_SHA256)
@@ -49,14 +49,11 @@ class BundledLibraryTests(unittest.TestCase):
             kinds = [i.get('discipline', i['title']) for i in sources['items'] if i['group'] == group]
             for weapon in ('枪', '刀'):
                 self.assertTrue(any(weapon in kind for kind in kinds))
-        original = workflow.plan(dict(self.brief, approach='external'))
-        self.assertNotIn('director', original)
-        paths = original['creative']['originals']
-        self.assertEqual(set(paths), set(library.FILES))
-        for key, entry in paths.items():
-            path = Path(entry['path'])
-            self.assertEqual(path, library.BUNDLE / library.BUNDLED[key])
-            self.assertEqual(library.bundle_digest(path), entry['sha256'])
+        self.assertIn("director", plan)
+        self.assertNotIn("originals", sources)
+        db = library.data()
+        for key, name in library.BUNDLED.items():
+            self.assertEqual(library.bundle_digest(library.BUNDLE/name), db["sources"][key])
         self.assertFalse(library.HOME.exists())
 
     def test_private_index_keeps_priority(self):
@@ -79,5 +76,29 @@ class BundledLibraryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, '内置知识库'):
                 library.data()
             self.assertEqual(library.select('长枪', [])['state'], 'local-guides')
-            with self.assertRaises(ValueError):
-                workflow.plan(dict(self.brief, approach='external'))
+            self.assertEqual(workflow.plan(self.brief)["creative"]["state"], "local-guides")
+
+    def test_local_additions_do_not_corrupt_or_extend_sealed_sources(self):
+        dest = self.root / "library"
+        shutil.copytree(library.BUNDLE, dest)
+        with patch.object(library, "BUNDLE", dest):
+            (dest / "film/16-extra.md").write_text("本地心得", encoding="utf8")
+            self.assertEqual(len(library.data()["rows"]), 1725)
+            (dest / "film/04-combat.md").write_text("变更原文", encoding="utf8")
+            with self.assertRaisesRegex(ValueError, "内置知识库"):
+                library.data()
+
+    def test_personal_notes_do_not_replace_library_or_appear_in_unrelated_shots(self):
+        folder = library.HOME/"notes"
+        folder.mkdir(parents=True)
+        sample = folder/"tempo.md"
+        sample.write_text("# 重音规则\n关键词：高速互砍、连续攻防\n轻触后不重置。", encoding="utf8")
+        self.assertNotIn("personal_notes", workflow.plan(self.brief)["creative"])
+        brief = dict(self.brief, request="两人高速互砍")
+        p = workflow.plan(brief)
+        self.assertEqual(p["creative"]["library"], library.BUNDLE_SHA256)
+        self.assertEqual(p["creative"]["personal_notes"][0]["excerpt"], "轻触后不重置。")
+        self.assertFalse((library.HOME/"index.json").exists())
+        self.assertNotIn("轻触后不重置", str(p["director"]["scene_plan"]))
+        sample.write_bytes(b"\xff")
+        self.assertNotIn("personal_notes", workflow.plan(brief)["creative"])

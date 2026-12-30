@@ -8,7 +8,7 @@ import re
 import sys
 
 from workflow_rules import expand
-from scene_direction import SPAN
+from director_core import SPAN
 
 ROOT = Path(__file__).resolve().parents[1]
 FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines", "preserve", "approach", "studio"}
@@ -45,20 +45,10 @@ def plan(brief):
     require(not brief.keys() - FIELDS, "未知需求字段 " + str(brief.keys() - FIELDS))
     require(string(brief.get("request")) and isinstance(brief.get("context", ""), str), "缺少需求或上下文类型错误")
     routes, guides, checks = expand(brief)
-    external_only = re.search("只用(?:原始|原版)?外部|外部(?:技能|原件|原版|[Ss]kill)独立(?:创作|出稿)", brief["request"])
-    writing = bool({"creative", "performance", "impact_only"}.intersection(routes))
-    approach = brief.get("approach", "external" if external_only and writing else "fusion")
-    require(approach in ("fusion", "external"), "approach 应为 fusion 或 external")
-    if approach == "external":
-        require(brief["stage"] in ("script", "board", "prompt") and writing,
-                "外部独立入口仅用于创作，不用于生成、评审或换人")
-        from scene_studio import independent
-        guides = ["subskills/zsq-fight/references/independent.md", "references/workflow.md"]
-        routes = ["base", brief["stage"], "external"]
-        checks = {k: checks[k] for k in ("scope", "audit")}
-        checks["original"] = "以四份原件独立组织正文，未输入融合版的分镜与取舍"
+    require(brief.get("approach", "fusion") == "fusion",
+            "仅支持融合版。请删除旧 approach 参数，使用原需求重新生成计划和工作稿。")
     if "studio" in brief:
-        require(approach == "fusion" and "creative" in routes and "prompt" in routes
+        require("creative" in routes and "prompt" in routes
                 and string(brief["studio"]) and brief["studio"] in brief.get("files", [])
                 and brief["studio"] not in brief.get("timelines", []) and brief.get("timelines"),
                 "studio 需要独立的私有文件和投词时间线")
@@ -89,24 +79,26 @@ def plan(brief):
     if "preserve" in brief:
         phrases = brief["preserve"]
         require(isinstance(phrases, list) and phrases and all(map(string, phrases)), "preserve 应按原文顺序列出受保护片段")
-        require({"creative", "impact_only", "performance", "external"}.intersection(routes), "只在创作或冲击帧编辑阶段指定 preserve")
+        require({"direction", "impact_only"}.intersection(routes), "只在创作或冲击帧编辑阶段指定 preserve")
     signature = digest(json.dumps(brief, sort_keys=True, allow_nan=False).encode())
     result = {"version": 1, "brief_sha256": signature, "routes": routes, "guides": docs,
             "checks": {key: dict(rule=rule, status="pending", file="", quote="", result="")
                        for key, rule in checks.items()}}
-    if approach == "external":
-        result["creative"] = independent(brief)
-        return result
-    if {"creative", "performance", "impact_only"}.intersection(routes):
+    if {"direction", "impact_only"}.intersection(routes):
         from directing import compose
-        from fight_library import select
+        from fight_library import select, personal_notes
         text = brief["request"] + "\n" + brief.get("context", "").replace("\n", " ")
         sources = select(text, routes)
+        if "fight" in routes:
+            notes = personal_notes(text)
+            if notes:
+                sources["personal_notes"] = notes
         result["director"] = compose(brief, routes, text, sources)
+        scene = result["director"].get("scene_plan")
+        if scene and brief["stage"] in {"board", "prompt"} and scene["shots"][0]["span"]:
+            require(timed, "已有剧本时间，请在 timelines 和 seconds 中登记正文与时长")
         if "creative" in routes:
             result["creative"] = sources
-            if brief["stage"] in {"board", "prompt"} and result["director"]["scene_plan"]["shots"][0]["span"]:
-                require(timed, "已有剧本时间，请在 timelines 和 seconds 中登记正文与时长")
             if "studio" in brief:
                 require(result["director"]["scene_plan"]["shots"][0]["span"] is not None,
                         "逐镜融合需先在 context 写好时间段")
@@ -212,18 +204,6 @@ def verify(brief, record, folder, protected=()):
     if "director" in expected:
         from fight_review import inspect
         problems.extend(inspect(brief, expected, record, folder))
-    if "external" in expected["routes"]:
-        from scene_direction import split
-        from fight_review import ordered
-        target = split(brief["request"] + "\n" + brief.get("context", ""))
-        for name in brief.get("timelines") or brief["files"][:1]:
-            try:
-                body = read_text(local(folder, name))
-                if target and [s[0] for s in target] != [s[0] for s in split(body)]:
-                    problems.append("独立稿未保留共用剧本时间")
-                problems.extend(ordered(body, enumerate(brief.get("preserve", [])), "preserve"))
-            except (ValueError, OSError, UnicodeError) as exc:
-                problems.append(str(exc))
     if "studio" in brief:
         from scene_studio import validate_delivery
         problems.extend(validate_delivery(brief, expected, folder))

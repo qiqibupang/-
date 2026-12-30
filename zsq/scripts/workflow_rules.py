@@ -54,13 +54,22 @@ RULES = {
         "style": "已选打法、角色目标与双方行动差异",
         "cause": "发起、接触或落空、对方反应、位移和下一拍",
     }),
-    "performance": (["media"], [AR + "scene-performance.md"], {
+    "direction": (["media"], ["subskills/zsq-director/SKILL.md"], {
+        "staging": "核对观众先看什么、何时发现变化、主体与地标的关系、收尾如何承接",
+    }),
+    "showcase": (["direction", "role", "motion"], [], {
+        "identity": "从角色原设选辨识点，用标志动作揭示性格，末姿留出辨认时间",
+    }),
+    "transition": (["direction", "motion"], [], {
+        "bridge": "核对前场出点、承接线索和后场落点，交代时间与空间变化",
+    }),
+    "performance": (["direction"], [AR + "scene-performance.md"], {
         "acting": "用动作或视线外显关系变化，检查观众何时看懂、剪点如何交还视线",
     }),
     "impact_only": (["vfx"], [FR + "impact-design.md"], {
         "locked_action": "只处理既有接触点，核对原动作、机位、时序和出画状态未变",
     }),
-    "creative": (["fight"], [FR + "creative-direction.md", FR + "director-methods.md",
+    "creative": (["direction", "fight"], [FR + "creative-direction.md", FR + "director-methods.md",
                              AR + "scene-performance.md", FR + "impact-design.md"], {
         "composition": "从双方目标和不同获胜路径选取动作与镜头句法，说明取舍及本场改造",
         "rhythm": "给出快慢、主视觉与收束，检查命中时机、遮挡和余势，按需留峰值",
@@ -92,16 +101,26 @@ RULES = {
 SINGLE = r"只(?:有|做|写|拍|出|射|打)?一(?:击|招|刀|枪|箭|拳)|单次(?:命中|攻击)|单击(?:特写|被挡)|一击即止|仅一招|一招定胜负|射一箭|单箭|不能再添招"
 PROJECTILE = r"射箭|拉弓|弓箭|弓手|射一箭|穿盾|弩|箭雨|远射"
 
+# Share the same vocabulary for routing and negation, including short colloquial requests.
+CLASH = r"互砍|对砍|互斩|对斩|拼刀|拼剑|拼枪|兵刃相接|短兵相接|互殴|互搏|互击|互捶|互攻|缠斗|近身肉搏"
+STRIKE = r"斩击|挥斩|劈斩|横斩|竖斩|拔刀斩|拔剑斩|挥刀劈|挥剑砍|一剑斩|一刀劈|腾空踢|回旋踢|出拳|挥拳|踢击"
+FAST_CLASH = r"(?:高速|快速|极速|高频|连续|密集)(?:贴身|近身|连续|高频|快速|地)*(?:" + CLASH + r"|" + STRIKE + r")"
+COMBAT_CUE = r"(?:" + CLASH + "|" + STRIKE + r")"
+NEGATED = (r"(?:不要|不用|没有|无需|不做|不含|去掉|取消|不加|禁止|禁用|避免|别|不|无|非)"
+           r"(?:出现|安排|添加|加入|再|任何|两人|双方|角色|人物|进行|发生|的|使用|用)*"
+           r"(?:" + FAST_CLASH + "|" + COMBAT_CUE +
+           r"|打斗|打戏|战斗|武打|武戏|文转武|武转文|交手|交锋|对决|对打|大招|攻防|连击|冲击帧|闪帧|特效|快打|高速对攻|对攻|格挡|突刺|连斩)")
+
 # These signals supplement the agent's semantic selection, never grant permission.
 SIGNALS = {
     "command": r"挥手(?:后|才|即|之后).{0,9}(?:打击|攻击|射击|落雷|齐射|轰击)|挥令|挥手下令|手一挥|下令|发令",
-    "fight": r"(?:冰龙|雷刃|光束|剑气|法术|巨刃|火龙).{0,16}(?:正撞|相撞|对撞)|射箭|拉弓|弓手.{0,6}射|射一箭|箭雨|穿盾|远射|万剑|剑阵|法相降临|对轰|施法对撞|拳脚|挥拳|近身搏斗|破防|武戏|双将试武|徒手对练|对练|地空连击|回马枪|挑枪|贴地冲杀|砍杀|冲杀|暴气震|震死|连招|连击|对刺|枪战对决|过招|交战|打斗|打戏|战斗|武打|攻防|交锋|对攻|对决|打一场(?=$|[\s，。！？、,.!?])|打起来|打成一团|对打|交手|贴身连打|兵器戏|格挡|突刺|连斩|盾阵|反击|击飞|劈砍|群战|对敌|破阵|轰击|对地.{0,4}打击|齐射|劈杀|清场|大招",
-    "ability": PROJECTILE + r"|剑阵|万剑|法相|挑枪|回马枪|蛇矛|枪尖|暴气|冰封|长枪|持枪|双刀|兵器|武器|挥剑|施法|刀波|刀光|刀枪|剑气|法术|落雷|雷暴|雷击",
+    "fight": COMBAT_CUE + r"|(?:冰龙|雷刃|光束|剑气|法术|巨刃|火龙).{0,16}(?:正撞|相撞|对撞)|射箭|拉弓|弓手.{0,6}射|射一箭|箭雨|穿盾|远射|万剑|剑阵|法相降临|对轰|施法对撞|拳脚|挥拳|近身搏斗|破防|武戏|文转武|武转文|双将试武|徒手对练|对练|地空连击|回马枪|挑枪|贴地冲杀|砍杀|冲杀|暴气震|震死|连招|连击|对刺|枪战对决|过招|交战|打斗|打戏|战斗|武打|攻防|交锋|对攻|对决|打一场(?=$|[\s，。！？、,.!?])|打起来|打成一团|对打|交手|贴身连打|兵器戏|格挡|突刺|连斩|盾阵|反击|击飞|劈砍|群战|对敌|破阵|轰击|对地.{0,4}打击|齐射|劈杀|清场|大招",
+    "ability": PROJECTILE + r"|互砍|对砍|互斩|对斩|斩击|横斩|拼刀|拔刀斩|拔剑斩|剑客|剑阵|万剑|法相|挑枪|回马枪|蛇矛|枪尖|暴气|冰封|长枪|持枪|双刀|兵器|武器|挥剑|施法|刀波|刀光|刀枪|剑气|法术|落雷|雷暴|雷击",
     "multi": r"两名|二人|对轰|双将|双方|所有人|全军|多人|双人|两人|他俩|这俩|群战|敌军|敌人|敌阵|士兵|盾兵|围攻|反打|多机位|多镜|首尾帧",
     "motion": r"出场|登场|亮相|跃起|一跃|悬浮|悬停|下令|发令|挥手|手一挥|动效|转场",
     "vfx": r"冲击帧|闪帧|剑阵|法相|暴气|爆气|特效|风暴|能量|爆发|冰封|落雷|雷暴|雷击|雷霆|爆炸|刀波|刀光|剑气|光效|粒子|冲击波|两道光|拖着光|炸开|气浪|烟尘|法术|vfx",
     "finisher": r"震死所有人|冰封战场|全场冻裂|最后.{0,8}(?:暴气|爆气|摧毁)|重坠一击|大招|终击|末击|终结技|清场|地图炮",
-    "fast": r"极速破阵|高速连击|快打|高频对攻|高速对攻|高速贴身连打|连续抢攻",
+    "fast": FAST_CLASH + r"|极速破阵|高速连击|快打|高频对攻|高速对攻|高速贴身连打|连续抢攻",
     "vertical": r"竖屏|竖版|9\s*[:：∶]\s*16",
     "art": r"场景设计|换场景|光影|美术|画风|色调|暗黑",
     "role": r"原设|设定图|角色一致|人物展示|换角|换皮",
@@ -124,7 +143,7 @@ def expand(brief):
             todo.add("jimeng")
     request = brief["request"]
     writing = stage in {"script", "board", "prompt"}
-    directed = {"creative", "variation", "performance", "impact_only"}
+    directed = {"direction", "transition", "showcase", "creative", "variation", "performance", "impact_only"}
     if not writing and directed.intersection(features):
         raise ValueError("创作项仅用于剧本、分镜和提示词")
     fixed = re.search(r"(?:只|仅)(?:改|换|调|调整|修|替换|修改|优化)(?:一下|了)?(?:角色|人|角|衣|光|背景|场景|特效|镜头|机位|发型|颜色|运镜|音效|字幕|配乐|原设|脸|主角)|原位换角|动作(?:完全)?不变|保留原动作|不(?:动|改)(?:原有|原)?(?:动作|编排)|照稿执行|只改这个|就改这个", request)
@@ -142,17 +161,43 @@ def expand(brief):
     if no_hit and "impact_only" in features:
         raise ValueError("未允许冲击帧，请核对 features")
     if stage in {"script", "board", "prompt", "review", "design"}:
-        routed = re.sub(r"(?:不要|不用|没有|无需|不做|去掉|取消|不加|禁止|禁用|不|无)(?:打斗|打戏|战斗|武打|交手|对打|大招|攻防|连击|冲击帧|闪帧|特效)", "", text)
+        routed = re.sub(NEGATED, "", text)
+        current_only = False
+        # A fresh, explicitly non-combat scene supersedes an old combat brief.
+        if writing and re.search(r"(?:非|无|不|不做|不要|没有|不含|取消|去掉|禁止)(?:打斗|战斗|武戏|打戏|交手)|纯文戏", request):
+            current = re.sub(NEGATED, "", request)
+            if not re.search(SIGNALS["fight"], current):
+                routed = current
+                # Keep context for identity and format, without reviving past action cues.
+                current_only = True
+
         hits = {name for name, pattern in SIGNALS.items() if re.search(pattern, routed, re.I)}
+        if current_only:
+            hits.update(name for name in ("role", "vertical", "art") if re.search(SIGNALS[name], text, re.I))
         if stage == "design" or not (hits | todo).intersection({"fight", "fast", "finisher"}):
             hits -= {"ability", "multi", "fast", "fight", "finisher", "command"}
         action = (hits | todo) & {"fight", "fast", "finisher", "creative", "variation", "ability", "multi", "combat_review"}
         if writing and not fixed and not effect_edit and not no_hit and hit and not action and "performance" not in todo:
             todo.add("impact_only")
             effect_edit = True
-        if writing and not fixed and not effect_edit and not action:
-            if stage == "script" or re.search("文戏|对白|对话|对手戏|微表情|眼神|人物调度|表演|潜台词|情绪戏",routed):
-                todo.add("performance")
+        if writing and not fixed and not effect_edit:
+            # Select the narrative purpose independently of the action vocabulary.
+            scene = re.sub(r"(?:不做|不要|无需|不加|无|非)(?:剧情转场|转场|文戏|对白|对话|人物展示|角色展示)", "", routed)
+            showcase = re.search(r"(?:人物|英雄|角色|主角|武将|剑客|人物卡|皮肤)\s*(?:展示|介绍|登场|出场|亮相|宣传|PV|短片)|(?:角色|人物).{0,8}PV|(?:登场|出场|亮相)(?:秀|PV)|展示(?:这个|一下)?(?:人物|角色)", scene, re.I)
+            acting = re.search(r"文戏|对白|对话|交谈|对手戏|微表情|眼神|人物调度|表演|潜台词|情绪戏|掩饰|假装|隐瞒|试探|文转武|武转文", scene)
+            transition = re.search(r"转场|换场衔接|场景过渡|匹配剪辑|接到下(?:一|一个|个)场", scene)
+            camera = re.search(r"运镜|机位|长镜头|一镜到底|空镜|镜头调度|场面调度|跟拍|推镜|拉镜|环绕拍|镜头衔接|摄影机|镜头设计|镜头不动|固定镜头|剧情|叙事|宣传片|PV|分镜", scene, re.I)
+            graphic = re.search(r"按钮|界面|花字|UI|静帧|静态图|海报|四视图|设定图", request, re.I)
+            if not graphic or stage == "board" or re.search(r"视频|分镜|运镜|剧情", request):
+                if showcase:
+                    todo.add("showcase")
+                if transition:
+                    todo.add("transition")
+                story = stage == "script" or re.search("剧情|叙事", scene)
+                if acting or (story and not (action or showcase or transition or re.search("空镜|无人场景", scene))):
+                    todo.add("performance")
+                if stage == "board" or camera or stage == "script":
+                    todo.add("direction")
         todo |= hits
         requested = re.sub(r"(?:不(?:要|用|需要|写|做|出)|无需|别|跳过)(?:再)?(?:分镜|提示词)", "", brief["request"])
         if stage == "prompt" and "分镜" in requested and not re.search(r"只.{0,2}提示词", requested):
@@ -179,7 +224,7 @@ def expand(brief):
                 if not fixed and not effect_edit:
                     todo.add("creative")
                     single = re.search(SINGLE, text)
-                    if not single and (re.search(r"打斗|过招|对打|攻防|交锋|多招|连[击招斩打]|来回|连环|轮番|反击|变招|破阵|不要重复|别重复|单调|不同招|动作.{0,4}(?:一样|重复)",text) or "fast" in todo | seen):
+                    if not single and (re.search(CLASH + r"|打斗|过招|对打|攻防|交锋|多招|连[击招斩打]|来回|连环|轮番|反击|变招|破阵|不要重复|别重复|单调|不同招|动作.{0,4}(?:一样|重复)",text) or "fast" in todo | seen):
                         todo.add("variation")
                 if "board" in seen | todo or re.search(r"[2-9二三四五六七八九十两]镜|参考视频|运镜参考", text):
                     todo.add("multi")
@@ -187,6 +232,6 @@ def expand(brief):
                     todo.add("kling45")
     if "creative" in seen:
         guides.add(FR + "scene-studio.md")
-    if seen.intersection(directed):
+    if "impact_only" in seen:
         guides.add(FR + "creative-direction.md")
     return sorted(seen), sorted(guides), dict(sorted(checks.items()))

@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from impact_design import OFF, BUTT, BRACE, CLASH, WAVE
+from director_core import director_methods, section
 from fight_sources import film_sections, link_cases, markdown_sections
 
 DEFAULT_HOME = Path.home()/'.codex/zsq-library/fight-v1'
@@ -49,13 +50,63 @@ def extract(root):
     return index_texts(texts, {k: fingerprint(root/n) for k, n in FILES.items()})
 
 
+# Only the published source files participate in both hashing and indexing.
+BUNDLE_FILES = (
+    'anime/AI打斗技能_安装说明.md',
+    'anime/ai-fight-scene-design/SKILL.source.md',
+    'anime/ai-fight-scene-design/references/flash-family.md',
+    'anime/ai-fight-scene-design/references/principles.md',
+    'anime/ai-fight-scene-design/references/quick-ref.md',
+    'anime/ai-fight-scene-design/references/styles.md',
+    'anime/ai-fight-scene-design/references/templates.md',
+    'film/01-overview.md',
+    'film/02-timing.md',
+    'film/03-weapons-lenses.md',
+    'film/04-combat.md',
+    'film/05-performance.md',
+    'film/06-magic.md',
+    'film/07-continuity.md',
+    'film/08-production.md',
+    'film/09-moves.md',
+    'film/10-unarmed.md',
+    'film/11-combos.md',
+    'film/12-elements.md',
+    'film/13-scenes.md',
+    'film/14-examples.md',
+    'film/15-finisher.md',
+    'impact/impact-frame-palette/SKILL.source.md',
+    'impact/impact-frame-palette/agents/doubao.yaml',
+    'impact/impact-frame-palette/agents/openai.yaml',
+    'impact/impact-frame-palette/references/f1-crush.md',
+    'impact/impact-frame-palette/references/f2-cut.md',
+    'impact/impact-frame-palette/references/f3-field.md',
+    'impact/impact-frame-palette/references/f4-lock.md',
+    'impact/impact-frame-palette/references/f5-mutate.md',
+    'impact/impact-frame-palette/references/f6-manifest.md',
+    'impact/impact-frame-palette/references/f7-element.md',
+    'impact/impact-frame-palette/references/families.md',
+    'impact/impact-frame-palette/references/frames.md',
+    'impact/impact-frame-palette/references/output.md',
+    'impact/impact-frame-palette/references/style-color.md',
+    'impact/impact-frame-palette/references/weapon-map.md',
+)
+
+
+def source_files(path):
+    if path.name == 'hui.md':
+        return [path]
+    return [path.parent / name for name in BUNDLE_FILES if name.startswith(path.name + '/')]
+
+
 def bundle_digest(path):
     # Hash paths and canonical UTF-8 so Git's CRLF setting cannot change the result.
     h = sha256()
-    files = sorted(path.rglob('*'), key=Path.as_posix) if path.is_dir() else [path]
+    files = source_files(path)
     for file in files:
         if file.suffix not in {'.md', '.yaml'}:
             continue
+        if not file.is_file() or file.is_symlink() or not file.resolve().is_relative_to(BUNDLE.resolve()):
+            raise ValueError('内置知识库缺少原始文件或路径异常 ' + file.name)
         h.update(file.relative_to(path).as_posix().encode() + b'\0')
         h.update(file.read_text(encoding='utf-8-sig').encode() + b'\0')
     return h.hexdigest()
@@ -63,7 +114,7 @@ def bundle_digest(path):
 
 def film_paragraphs():
     # Recover the original logical line numbers, including one paragraph per table cell.
-    for chapter in sorted((BUNDLE/BUNDLED['film']).glob('*.md'), key=Path.as_posix):
+    for chapter in source_files(BUNDLE/BUNDLED['film']):
         box = []
         for line in chapter.read_text(encoding='utf-8-sig').splitlines():
             if line.startswith('> '):
@@ -80,6 +131,25 @@ def film_paragraphs():
                 box.clear()
 
 
+DIRECTOR_SHA256 = "2b898e73bb228a0365c6c8ba5b441ad7897894011c928b2427ba88ed02fd9839"
+
+
+def director_data():
+    """Verify and read just the two common archives, without building a fight index."""
+    sources = {k: bundle_digest(BUNDLE/BUNDLED[k]) for k in ("film", "hui")}
+    if source_id(sources) != DIRECTOR_SHA256:
+        raise ValueError("公共导演资料校验失败")
+    texts = {"film": list(film_paragraphs()),
+             "hui": (BUNDLE/BUNDLED["hui"]).read_text(encoding="utf-8-sig").splitlines()}
+    rows = []
+    def add(group, key, doc, i, end, title):
+        if group == "method":
+            rows.append(dict(id=key, group=group, doc=doc, line=i+1, end=end, title=title,
+                             text="\n".join(texts[doc][i:end]).strip()))
+    markdown_sections(texts, add)
+    return dict(version=2, rows=rows, texts=texts, archive="director")
+
+
 def bundled_data():
     sources = {k: bundle_digest(BUNDLE/name) for k, name in BUNDLED.items()}
     if source_id(sources) != BUNDLE_SHA256:
@@ -87,7 +157,9 @@ def bundled_data():
     texts = {'film': list(film_paragraphs()),
              'hui': (BUNDLE/BUNDLED['hui']).read_text(encoding='utf-8-sig').splitlines()}
     for key in ('impact', 'anime'):
-        for path in sorted((BUNDLE/BUNDLED[key]).rglob('*.md'), key=Path.as_posix):
+        for path in source_files(BUNDLE/BUNDLED[key]):
+            if path.suffix != '.md':
+                continue
             # Keep the upstream section ID without registering extra SKILL.md entries.
             stem = 'SKILL' if path.name == 'SKILL.source.md' else path.stem
             texts[key+'/'+stem] = path.read_text(encoding='utf-8-sig').splitlines()
@@ -178,7 +250,7 @@ WEAPONS = (
     ('弓|箭|弩', None, '弓弦|箭|弩|穿盾'),
     ('枪械|步枪|手枪|枪弹|枪口|机枪|狙击|子弹', None, '枪口|枪弹|子弹|弹道'),
     ('枪|矛|戟', '枪', '枪|矛|戟|上挑'),
-    ('刀|居合|砍杀', '刀|居合', '刀|刃|斩|劈'),
+    ('刀|居合|砍杀|互砍|对砍', '刀|居合', '刀|刃|斩|劈'),
     ('剑', '剑', '剑|刺点|格挡'),
     ('拳|腿|体术|徒手|空手|肘击|格斗', '拳|掌|体术', '拳|掌|腿|肘|踢'),
     ('鞭|锁链|绳索|软兵|骨伞', '索|软兵', '链|丝|缠|绳'),
@@ -186,7 +258,12 @@ WEAPONS = (
 )
 
 
-def choose(rows, text, routes):
+def choose(rows, text, routes, texts=None):
+    common = []
+    if {"direction", "performance", "showcase", "transition"}.intersection(routes) and "impact_only" not in routes:
+        common = director_methods(rows, texts or {}, routes, text)
+        if "creative" not in routes:
+            return common
     banned = []
     def omit(match):
         word = re.split('特效|效果|元素|造型', match[1])[0]
@@ -197,7 +274,7 @@ def choose(rows, text, routes):
                    r'(?:再|出现|加入|使用|有|加|用)*([^，。；、,;\s]{1,10})', omit, text)
     def hit(pattern):
         return re.search(pattern, query)
-    fx = not re.search(r'(?:无|不要|禁止|禁用|不用|不加|无需|去掉)(?:任何|全部)?特效', text)
+    fx = not re.search(r'(?:无|不要|禁止|禁用|不用|不使用|不加|无需|去掉)(?:任何|全部)?特效', text)
     fixed = hit('固定机位|机位固定|镜头不动|锁机位|锁死机位|固定镜头|定机位|不运镜')
     exclusions = bool(banned)
     if hit('射一箭|一支箭|单箭|一箭|仅一支'):
@@ -257,12 +334,8 @@ def choose(rows, text, routes):
     if 'impact_only' in routes:
         impact()
         return list(items.values())
-    if 'performance' in routes:
-        method('hui', '情绪关系映射|视线匹配|情绪六维')
-        method('hui', '文戏运镜|动线预规划|跨镜头连贯性')
-        take('rhythm', '对峙 悬念')
-        if 'creative' not in routes:
-            return list(items.values())
+    for row in common:
+        items[row["id"]] = row
 
     for kind, _ in weapons:
         if not kind:
@@ -337,11 +410,39 @@ def choose(rows, text, routes):
     return list(items.values())
 
 
+def personal_notes(text):
+    """Use only explicit local Markdown entries matching a full keyword."""
+    folder = HOME / "notes"
+    if not folder.is_dir() or folder.is_symlink():
+        return []
+    matches = []
+    for file in sorted(folder.glob("*.md")):
+        try:
+            if file.is_symlink() or not file.is_file() or file.stat().st_size > 65536:
+                continue
+            lines = file.read_text(encoding="utf-8-sig").splitlines()
+        except (OSError, UnicodeError):
+            continue
+        if len(lines) < 2 or not lines[0].startswith("# "):
+            continue
+        title = lines[0][2:].strip()
+        tags = re.fullmatch(r"关键词[：:]\s*(.+)", lines[1])
+        keywords = re.split(r"[、，,\s]+", tags[1]) if tags else [title]
+        hits = {word.casefold() for word in keywords
+                if len(word) >= 2 and word.casefold() in text.casefold()}
+        body = "\n".join(lines[2 if tags else 1:]).strip()
+        if title and hits and body:
+            matches.append((len(hits), dict(title=title, excerpt=body[:420],
+                                            sha256=sha256(body.encode()).hexdigest())))
+    return [note for _, note in sorted(matches, key=lambda pair: -pair[0])[:3]]
+
+
 def select(text, routes):
     if not use_bundle() and not (HOME/'index.json').exists():
         return dict(state='local-guides', items=[], note='所选知识库不可用，按创作指南原创并注明未调库')
     try:
-        db = data()
+        shared = "direction" in routes and "creative" not in routes and "impact_only" not in routes
+        db = director_data() if shared and use_bundle() else data()
     except (OSError, ValueError):
         if use_bundle():
             return dict(state="local-guides", items=[], note="内置知识库校验失败，请检查安装完整性")
@@ -350,8 +451,11 @@ def select(text, routes):
         return dict(state="local-guides", items=[], note="私有索引结构异常，请先核实原件并重新 build")
     if db.get('version') != 2:
         return dict(state='local-guides', items=[], note='旧索引未使用，可执行 fight_library.py rebuild 迁移')
-    items = choose(db['rows'], text, routes)
-    digest = BUNDLE_SHA256 if db.get('archive') == 'bundled' else fingerprint(HOME/'index.json')
+    items = choose(db['rows'], text, routes, db.get('texts'))
+    if use_bundle():
+        digest = DIRECTOR_SHA256 if shared else BUNDLE_SHA256
+    else:
+        digest = fingerprint(HOME/'index.json')
     return dict(state='indexed', library=digest, items=[
         {**{k:v for k,v in row.items() if k!='text'}, 'chars':len(row['text']),
          'excerpt':row['text'][:420]} for row in items])
@@ -377,7 +481,10 @@ def main():
     if not (a.bundled or use_bundle() or (HOME/'index.json').is_file()):
         ap.error('未找到所选资料库，可用 --bundled 读取内置资料')
     try:
-        db = bundled_data() if a.bundled else data()
+        if a.action == "show" and (a.bundled or use_bundle()) and (a.value or "").startswith(("dir-", "hui-")):
+            db = director_data()
+        else:
+            db = bundled_data() if a.bundled else data()
     except (OSError, ValueError) as exc:
         ap.error(str(exc))
     if a.action=='rebuild':
@@ -405,6 +512,8 @@ def main():
                 print(g,r['id'],r['title'],r['text'][:100])
     if a.action=='show':
         r=next((x for x in db['rows'] if x['id']==a.value),None)
+        if not r and a.value and a.value.startswith("dir-"):
+            r = section(db["texts"]["film"], a.value[4:])
         if not r: ap.error('unknown id')
         print(r['doc'],r['line'],r['text'])
         if r.get('related'):

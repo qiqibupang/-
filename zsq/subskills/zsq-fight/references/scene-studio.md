@@ -1,6 +1,6 @@
 # 动作分镜与连续投词
 
-用户只要原版或明确做两版对照，先读[外部独立创作](independent.md)。两份对照稿保持独立，不混写。新编打斗默认走以下流程。锁定的局部改动、固定视点、用户指定格式，以及只需剧本的任务保留原范围。
+新编打斗一律走融合流程。锁定的局部改动、固定视点、用户指定格式，以及只需剧本的任务保留原范围。
 
 ## 先找方法，再决定拍什么
 
@@ -24,21 +24,17 @@ workflow.py 先检索，再把候选交到导演计划。看 director.scene_plan
 
 按先后把出手、偏转、落空、真实接触、后果分开。拿同一杆兵器时，先判断这次是尖端、侧面、横架还是尾端，不能整场沿用一个主形。接触轻重根据阻力和局面变化重新排。斜封擦过只短亮，硬接让腕肘先变，破防让支点后变。连续短拍在一次呼气内完成，只有改变局势的一拍值得拉长。对撞后出现的环是传播前缘，不是下一次出招。无特效时只用力向、视线、材质和场地变化。对照[冲击设计](impact-design.md)复核触发与恢复。
 
-## 独立出稿与逐镜取舍
+## 逐镜融合
 
-普通短稿直接按上述方法拟两种拍法，选其中能让动作读清的一种。多段新编打斗投词已有原件时，默认先保留一份按原件独立写的候选，另写内部六栏，最后再比较。不要把融合版检查项发给原件分支。无原件时使用本地方法独立撰写，不伪造第二路。用户明确指定原版、六栏或只要两版比较时不要擅自合并。
+从本段最难读清的动作出发，先选合适的资料和机位，再让动作、接触表现与下一镜连起来。遇到冲突，以用户设定的剧情、镜头和素材为准。只交一份连贯稿，不另写两套候选。无需强行用全四组资料。无匹配项时依据场景动作原创，并如实标记缺少依据。
 
-在私有任务目录里运行。ZSQ 代指安装目录。融合 brief 用 approach 为 fusion，studio 为 work.json，files 含 work.json、独立稿和终稿。timelines 只列待交付分镜及投词，投词放最后。新文件不覆盖旧文件。独立稿的全局设定及约束核对后写入 intro 和 outro，逐段只取动作正文。
+普通短稿可直接组织自然句。需要逐镜工作稿时，在私有任务目录运行以下命令，ZSQ 代指安装目录。brief 的 studio 指向 work.json，files 含工作稿和终稿，timelines 最后一项是终稿。
 
     python -B ZSQ/scripts/workflow.py plan brief.json plan.json
-    python -B ZSQ/scripts/scene_studio.py template plan.json work.json --external original.txt
+    python -B ZSQ/scripts/scene_studio.py template plan.json work.json
     python -B ZSQ/scripts/scene_studio.py render plan.json final.txt --draft work.json
 
-无原件省略 --external 和 files 中的独立稿。每段 internal 填 opening、camera、action、accent、result、handoff，分别对应起幅、相机、行动、接点表现、后果、承接。无特效写真实材质或受力。每段 reason 说明选择和代价，take 三选一。
-
-- external 沿用独立稿的对应段落。不能暗中改写。
-- zsq 选择本机方案。在 prose 写连续导演句。若六栏本来就是通顺的连续分句，可留空按序合成，再通读去掉重复主语和先后冲突。
-- blend 只挑两边相容的部分，在 prose 重写为一条连续因果。from_external 与 from_zsq 各填一处同时出现在对应原稿和最终段落的短摘录。不能把相互矛盾的运镜硬拼起来。
+第二步之后，在工作稿中为每段填写 internal 的 opening、camera、action、accent、result、handoff，分别写起幅、相机、行动、接点表现、后果、承接。无特效时写真实材质或受力。reason 记录本段选择的依据，prose 写连贯投词。六栏已是自然分句时可留空 prose 依次合成，再检查行动先后和重复主语。intro 和 outro 放全局设定与收束，禁止将内部选择记录写到终稿。新文件不覆盖旧文件。
 
 例如同一段长兵截击，先让跑动方向成立，随后压低视点。镜头贴着沾泥的杖尾移动，杖尾忽然刹在铜甲上，甲下的肩膀先往后让，执杖人的手才被弹开。镜头跟着肩膀退半步，露出被挡住的出口。这里近景说明接触，退镜交代结果。逐句读完应能想象连续画面。只向用户交付要求的版本。
 

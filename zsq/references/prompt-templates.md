@@ -1,6 +1,8 @@
 # 提示词模板库
 
-新编武戏按[逐镜导演与连续投词](../subskills/zsq-fight/references/scene-studio.md)执行。默认把逐镜六栏用于内部与审阅分镜，向模型提交时把视点、触发、动作、反馈与承接写成连续自然句。用户指定的格式、局部修改和独立原版优先。
+新编叙事视频先按[叙事导演](../subskills/zsq-director/SKILL.md)安排焦点、表演与交接。角色展示、文戏、转场和空镜按实际需要写，省去无关的攻防和命中描述。
+
+新编武戏按[逐镜导演与连续投词](../subskills/zsq-fight/references/scene-studio.md)执行。默认把逐镜六栏用于内部与审阅分镜，向模型提交时把视点、触发、动作、反馈与承接写成连续自然句。用户指定的格式和局部修改范围优先。
 
 示例中的声音仅供文字设计。实际生成新音频前按[声音确认](../subskills/zsq-ai-production/references/sound.md#生成前确认)先询问，未确认不把示例声音转成生成指令。
 

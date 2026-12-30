@@ -3,10 +3,9 @@ import re
 
 from impact_design import BUTT, BRACE, CLASH, POWER, WAVE, contacts, _tool
 
-SPAN = re.compile(r"^[ \t]*(?:\|[ \t]*|【|\[)?(\d+(?:\.\d+)?)\s*(?:秒|s)?\s*[-–—~至到]\s*"
-                  r"(\d+(?:\.\d+)?)\s*(?=秒|s|\||｜|】|\]|\s|$)", re.I | re.M)
-FIXED = r"固定机位|机位固定|固定镜头|锁机位|锁死机位|镜头不动|定机位|不运镜"
-LONG = r"一镜到底|不切镜|长镜头|禁止切镜"
+from director_core import FIXED, positive, split, layout, neutral_camera
+from workflow_rules import SIGNALS, NEGATED
+
 DANGER = r"扫空|横扫|后仰|躲|擦过|险避|掠过|闪避"
 STOP = r"滑退|止退|刹住|制动|收势|对望|对峙|相望|收招|站稳|收刀|落定"
 HEIGHT = r"腾空|跃|升空|升起|飞起|凌空|拔高|登天|离地"
@@ -18,6 +17,8 @@ CAMERA = (FIXED + r"|[0-9]+\s*mm|近景|远景|中景|全景|特写|全身景|�
           r"(?:镜头|相机|机位|视点|摄影机).{0,14}(?:追|退|跟|仰|俯|拉|推|贴|移|停|收|留|稳|摇|压|绕|锁|转|升|降|后挫)")
 # Trigger on the source action. Accept alternatives in the finished prose.
 ACTIONS = (
+    ("互砍", r"互砍|对砍|互斩|对斩|拼刀|拼剑", r"互砍|对砍|互斩|对斩|拼刀|拼剑|交锋|互攻|相击|交击|相撞|对劈|格挡|迎击|回斩|还击"),
+    ("斩击", r"斩击|挥斩|劈斩|拔刀斩|拔剑斩|竖斩", r"斩|劈|砍|挥刀|挥剑|刀锋划|剑锋划"),
     ("突刺", r"突刺|直刺|前刺", r"刺|扎|送枪|枪.{0,6}递|挺枪"),
     ("斜封", r"斜封|斜挡", r"封|挡|拨|斜架|截|偏转"),
     ("横扫", r"(?<!击环)(?<!击波)横扫|横斩", r"扫|横斩|横抡|横切|横掠"),
@@ -37,20 +38,6 @@ ACTIONS = (
     ("撑止", r"止退|撑桥|撑地|刹住", r"撑|刹|抵地|钉入|拄|止退|制动|稳住|扎进|抵桥"),
     ("对望", r"对望|相望|对视", r"对望|对视|相望|对峙|盯住|目光|相视|望向|凝视"),
 )
-
-
-def split(text):
-    marks = list(SPAN.finditer(text))
-    out = []
-    for i, m in enumerate(marks):
-        body = text[m.end():marks[i+1].start() if i+1 < len(marks) else None]
-        body = re.split(r"\n\s*【(?:全片连续性|负面|全局约束|禁止)", body, 1)[0]
-        out.append(([float(m[1]), float(m[2])], re.sub(r"^(?:秒|[sS])?[\s】\]|｜]*", "", body).strip()))
-    return out
-
-
-def positive(text):
-    return re.sub(r"(?:禁止|禁用|不能|不许|无需|不要|不用|不再|去掉|没有|避免)[^，,。；;\n]*", "", text)
 
 
 def methods(items, pattern):
@@ -96,24 +83,20 @@ def choose_camera(body, fixed, tracking, recoil):
     return dict(priority=kind, frame=lens, movement=motion, timing=pace)
 
 
-def build(brief, spec, selection):
+def build(brief, spec, selection, routes=()):
     text = brief["request"] + "\n" + brief.get("context", "")
-    timed = split(text)
+    timed, locked, continuous = layout(brief)
     gallery = selection.get("items", [])
-    locked = bool(re.search(FIXED, positive(text)))
-    continuous = bool(re.search(LONG, text)) or locked
-    if timed and "seconds" in brief:
-        last = 0
-        for (start, end), _ in timed:
-            if last != start or start >= end:
-                raise ValueError("请分清原片与采用稿，context 只留一套连续剧本时间")
-            last = end
-        if last != brief["seconds"]:
-            raise ValueError("剧本时间与 seconds 不一致")
     fx = spec.get("impact", {})
     shots = []
     for span, raw in timed or [(None, text)]:
         body = positive(raw)
+        # Explicit non-action beats in a mixed timeline keep their own camera and no contact.
+        if (timed and re.search("文戏|对话|对白|交谈|答话|低声|登场|亮相|展示|转场|空镜|沉默", body)
+                and not re.search(SIGNALS["fight"] + "|砸|重击|劈|刺|挥刀|挥剑|出手|冲撞|反手|击中|命中", re.sub(NEGATED, "", body))):
+            camera = neutral_camera(body, routes, locked, continuous)
+            shots.append(dict(span=span, camera=camera, camera_ids=[], actions=[], contacts=[]))
+            continue
         follow = [] if locked else methods(gallery, FOLLOW)
         recoil = [] if locked else methods(gallery, "机位被动|打击反馈")
         cam = choose_camera(body, locked, follow, recoil)
@@ -177,7 +160,9 @@ def inspect_shots(scene, body, camera=True):
     if timed and [s["span"] for s in specs] != [span for span, _ in chunks]:
         return ["正文与既定剧本的时间段不一致"]
     if not chunks:
-        return []
+        if not camera or not (scene["fixed"] or scene["continuous"]):
+            return []
+        chunks = [(None, body)]
     errors, paths = [], []
     action_terms = {key: check for key, _, check in ACTIONS}
     action_terms["进攻"] = r"手|刀|剑|拳|射|扣|踢|劈|斩|刺|锤|击|挥|发|砸"
@@ -189,11 +174,12 @@ def inspect_shots(scene, body, camera=True):
         if camera:
             row = re.search(r"(?m)^运镜\s*[｜|：:]\s*([^\n]*)", segment)
             words = row[1] if row else segment
+            words = re.sub(r"(?:不|无)(?:切镜头?|硬切|推镜|拉镜|跟拍|震镜|环绕拍)", "", words)
             if re.search(r"(?m)^人物动作\s*[｜|：:]", segment) and not row and not scene["continuous"]:
                 errors.append(tag + "缺运镜行")
-            if scene["fixed"] and re.search(r"甩镜|镜头(?:快速)?推进|环绕拍|镜头后撤|机位后挫|推镜|拉镜|跟拍|震镜", words):
+            if scene["fixed"] and re.search(r"甩镜|镜头(?:快速|缓慢)?(?:推进|横移|拉远|后撤|环绕)|环绕拍|机位后挫|推镜|拉镜|跟拍|震镜", words):
                 errors.append(tag + "违反固定机位")
-            if scene["continuous"] and re.search(r"硬切|切至|切回|换机位|切镜头", words):
+            if scene["continuous"] and re.search(r"硬切|切至|切回|换机位|切镜", words):
                 errors.append(tag + "连续视点被切断")
             if not scene["continuous"] and not re.search(CAMERA, words):
                 errors.append(tag + "缺可辨认的机位或运动")

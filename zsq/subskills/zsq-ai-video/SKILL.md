@@ -5,6 +5,8 @@ description: zsq 的 AI 视频制作子技能。全能参考、SAM3 分割、分
 
 # AI 视频制作
 
+新编角色展示 PV、文戏、运镜和转场时，由[叙事导演](../zsq-director/SKILL.md)安排视点与行动，本模块负责原设与素材绑定。
+
 指定角色跟踪、抠像、遮罩分色或多帧估深度时读[本地视觉流程](../../references/vision-pass.md)，只取所需步骤。
 
 全能参考按[镜头流程](../zsq-ai-production/references/shot-workflow.md)筛选素材、核查冲突、机位与锁定区间。未指定首尾帧时不把参考素材自动转为首尾帧。

@@ -1,13 +1,18 @@
 # 打斗与分镜知识库
 
-四组资料随 zsq 安装。写新戏时先从 [逐镜选择](../scene-studio.md) 的候选找到相关条目，再读完整招式、机位或节拍。需要同一剧本的原版独立稿时走 [独立创作](../independent.md)，跳过融合版的选材和分镜。
+前两组原件由[叙事导演](../../../zsq-director/SKILL.md)与动作导演共用。文戏、展示、空镜和转场按段检索表演、角色、空间和摄影方法，无需加载攻防与命中模板。
 
-| 要解决的问题 | 打开资料 | 查什么 |
+## 融合创作流程
+
+按[逐镜导演](../scene-studio.md)判断每段要解决的问题，从下表选取相应资料。前四项随 ZSQ 安装，第五项保存在本地。各项可以配合使用，最终以本场剧情、角色和素材约束为准。
+
+| 职责 | 解决的问题 | 资料来源 |
 | --- | --- | --- |
-| 从起手到落点怎样交代清楚 | [电影工业级分镜 v12.13](film/01-overview.md) | 先选招式和受力方向，再找镜头链、案例和收势 |
-| 如何让镜头追上人物、被冲击推开 | [会风](hui.md) | 搜“追赶机位”“机位被动力驱动”“跨镜头连贯性” |
-| 重击瞬间怎样突出接触点 | [冲击帧优化器](impact/impact-frame-palette/SKILL.source.md) · [七族速查](impact/impact-frame-palette/references/families.md) | 按接触形状和材质选意象，再看 [武器对应](impact/impact-frame-palette/references/weapon-map.md) 和 [画风配色](impact/impact-frame-palette/references/style-color.md) |
-| 如何逐步加快、把最强一击留给结尾 | [日漫高燃打斗](anime/ai-fight-scene-design/SKILL.source.md) · [速查](anime/ai-fight-scene-design/references/quick-ref.md) | 查 [升级原则](anime/ai-fight-scene-design/references/principles.md)、[模板](anime/ai-fight-scene-design/references/templates.md)、[闪帧](anime/ai-fight-scene-design/references/flash-family.md) |
+| 叙事分镜与场面调度 | 谁在什么位置行动，观众何时看清局势变化？ | [电影工业级分镜 v12.13](film/01-overview.md) |
+| 动作摄影与运镜设计 | 摄影机何时跟进、停留或后撤，跨镜如何接续运动方向？ | [会风](hui.md) |
+| 攻防编排与节奏设计 | 双方如何抢拍、变招并逐步推向重击？ | [日漫高燃打斗](anime/ai-fight-scene-design/SKILL.source.md) · [速查](anime/ai-fight-scene-design/references/quick-ref.md) · [升级原则](anime/ai-fight-scene-design/references/principles.md) · [模板](anime/ai-fight-scene-design/references/templates.md) · [闪帧](anime/ai-fight-scene-design/references/flash-family.md) |
+| 冲击帧与命中特效 | 如何用接触形状、材质和色彩突出实际受力点？ | [冲击帧优化器](impact/impact-frame-palette/SKILL.source.md) · [七族速查](impact/impact-frame-palette/references/families.md) · [武器对应](impact/impact-frame-palette/references/weapon-map.md) · [画风配色](impact/impact-frame-palette/references/style-color.md) |
+| 个人提示词经验库 | 哪些个人偏好和实测写法适用于当前模型与镜头？ | [本地心得与案例](../creative-direction.md#个人提示词经验库) |
 
 ## 电影分镜章节
 

@@ -1,0 +1,6 @@
+interface:
+  display_name: "叙事导演与场面调度"
+  short_description: "统筹文戏、人物展示、转场和文武衔接的表演、空间关系与运镜。"
+  default_prompt: "请用 $zsq-director 把人物展示和剧情转场排成一份连贯的分镜。"
+policy:
+  allow_implicit_invocation: true

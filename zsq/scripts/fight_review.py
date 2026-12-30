@@ -93,10 +93,10 @@ def inspect(brief, plan, record, folder):
     issues.extend(verify_impact(spec.get("impact"), review, body))
     selection = plan.get("creative", spec.get("sources", {}))
     issues.extend(source_checks(selection, review, body, "creative" in plan))
-    if "scene_plan" in spec and brief.get("timelines"):
+    if "scene_plan" in spec and (brief.get("timelines") or "creative" not in plan):
         from scene_direction import inspect_shots
         scene = spec["scene_plan"]
-        for filename in brief["timelines"]:
+        for filename in brief.get("timelines") or [name]:
             try:
                 path = Path(folder)/filename
                 if path.stat().st_size > 8*1024*1024:

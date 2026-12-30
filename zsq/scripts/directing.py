@@ -1,6 +1,7 @@
 """Turn a brief into scene decisions before consulting optional private examples."""
 import re
 
+from director_core import narrative, staging, neutral_plan, FIXED, continuous_view, positive
 from workflow_rules import SINGLE, PROJECTILE
 
 from impact_design import design, CLASH, POWER
@@ -14,16 +15,7 @@ def shape(text, routes):
     if "impact_only" in routes:
         return "impact_only", [], "沿用原动作和切点，仅在原接点设计视觉强调，回彩接回原来的运动方向。"
     if "creative" not in routes:
-        if has("隐瞒|隐忍|谎|假装|佯装|装作|试探|心虚|掩饰|猜疑"):
-            return "subtext", [
-                ("mask", "先让表面意图成立，用原有物件或距离建立平静基准"),
-                ("leak", "手、视线或呼吸中有一处违背表面态度，留给观众发现"),
-                ("response", "让接收者或本人改变原动作，保留指定的知情差和结局"),
-            ], "让观众先看到行为中的矛盾，按谁掌握信息决定何时看反应。"
-        return "performance", [
-            ("stimulus", "先给人物在意的对象或变化，明确视线落点"),
-            ("response", "用距离、手势、呼吸或话音的变化给出可见回应"),
-        ], "同一情境试两种表演，保留最能改变人物关系的一处微动作。"
+        return narrative(text, routes)
     if (has(POWER) and has(CLASH)) or has("各自.{0,8}大招|双人.{0,6}(?:放大|施法)|对轰|对波|双招相撞|法术对撞|双向对冲"):
         if has("同时(?:放|出|施|起)|同步(?:放|出|施|起)|同拍"):
             start = [("pair", "同拍起势，将两种力量分居清楚的扇区，依靠轮廓和发射位置区分")]
@@ -78,7 +70,7 @@ def shape(text, routes):
     ], "同一控制目标试两个不同的力向，用对手可察觉的信号或环境变化解释当下的选择。"
 
 
-def craft(text, routes, mode):
+def craft(text, routes, mode, constraints):
     """Give the writer usable choices even without source documents."""
     notes = []
     def add(pattern, advice):
@@ -87,7 +79,7 @@ def craft(text, routes, mode):
     if mode in ("performance", "subtext"):
         add("守护|保护|送别|离别", "先在同框里量出两人的距离。用挡住视线、让出路径或一次没完成的动作改变关系。")
         add("猜疑|隐瞒|谎|试探", "台词与身体可以传递相反信息。眼神先落在证物上，再回到对方，按知情顺序安排反应。")
-    elif mode != "impact_only":
+    elif "creative" in routes:
         add("万剑|剑阵|箭雨|飞剑|群剑", "前缘先转向，中段错层补隙，后列因惯性迟转；只让前缘推动云尘或投下移动阴影，避免整群像一块板。")
         add("法相|巨像|召唤", "用环境遮挡露出局部，再让局部与施术者的动作产生呼应，最后露出巨像和参照物，别让缩放代替成形。")
         add("剑阵|符文|结阵|阵法|领域|法阵", "先按用途选阵形。护持围住缺口，封锁从出口合拢，攻阵先显缺齿再补位。明确外界、阵心和破坏后还在的边界。")
@@ -96,14 +88,14 @@ def craft(text, routes, mode):
         add("箭雨|弩|射箭|弓箭|弓手|射一箭|拉弓|穿盾", "用弦松、箭离、遮挡掠过和受力滞后串起路线，保留原定数量。")
         add("绳索|软鞭|锁链|长鞭", "标出固定端、松弛段和张紧时机，先传到拐点再带动自由端，松开后保留回摆。")
         add("大招|爆炸|爆裂|对轰", "先显局部挤压，再给外扩、迟到的环境反应和留痕。用同一参照量出改变，悬念结尾按要求截停。")
-    if mode not in ("performance", "subtext", "impact_only"):
+    if "creative" in routes:
         add("对白|文戏|表演|隐瞒|情绪|对话", "让上一句的气口、手势或目光改变下一招的时机。交锋后，负重和伤势延续到下一句。")
-    if re.search("一镜到底|不切镜|长镜头", text):
+    if continuous_view(constraints):
         notes.append("用人物移动、遮挡和焦点转移完成信息交接，同一连续视点内验证方向与距离，取消所有切镜建议。")
-    if re.search("固定机位|固定镜头|锁机位|镜头不动", text):
-        notes.append("机位锁定，取消跟随、推拉和震镜，用人物进出深度与景内参照传递力量。")
+    if re.search(FIXED, positive(constraints)):
+        notes.append("机位锁定，取消跟随、推拉和震镜，用景深、遮挡和画内运动引导注意力。")
     if "vertical" in routes:
-        notes.append("竖幅让主轨迹走纵深或对角，手与接点留在可见区域，不靠裁掉另一方制造冲击。")
+        notes.append("竖幅让主轨迹走纵深或对角，关键细节与承接对象留在安全区内。")
     return notes
 
 
@@ -112,12 +104,22 @@ def compose(brief, routes, text, sources=None):
     clean = re.sub(r"(?:不要|不用|不加|禁用|禁止|去掉|取消|无)(?:再|出现|任何)?(?:大招|法相|剑阵|特效|闪帧|冲击帧|连击|反转|切镜|慢动作)", "", text)
     mode, moments, scene = shape(clean, routes)
     spec = {"mode": mode, "scene": scene, "moments": [{"key": k, "task": v} for k,v in moments],
-            "craft": craft(clean, routes, mode)}
-    if mode == "projectile" and re.search("固定机位|镜头不动|锁机位|固定镜头", text):
+            "craft": craft(clean, routes, mode, text)}
+    if "direction" in routes:
+        spec["staging"] = staging(routes, scene)
+        if "creative" not in routes and brief["stage"] != "script":
+            spec["scene_plan"] = neutral_plan(brief, text, routes)
+    if mode == "projectile" and re.search(FIXED, positive(text)):
         spec["moments"][1]["task"] = "让弹道掠过画面内固定参照，用同一视点交代去向"
     if mode != "impact_only":
         if mode in ("subtext", "performance"):
             rhythm = "用平常的动作速度建立预期，关系改变时让一次动作提前中断，结尾让观众自己补完。"
+        elif mode == "showcase":
+            rhythm = "先看清辨识点，在一个标志动作上改变姿态，主体落稳后再让衣料或光影收束。"
+        elif mode == "transition":
+            rhythm = "让前场线索先被辨认，变化最快处交接，后场留时间读清新地点或时间。"
+        elif mode == "camera":
+            rhythm = "先建立空间参照，随新信息出现改变视点或焦点，在目标清晰时停稳。"
         elif mode == "single" or re.search(SINGLE, clean):
             rhythm = "只给一次出手，缩短预备，在受力方向改变的瞬间看清接点，留意余势。"
         elif mode == "pressure" or "fast" in routes:
@@ -130,18 +132,20 @@ def compose(brief, routes, text, sources=None):
         seconds = brief.get("seconds")
         if mode in ("performance", "subtext"):
             load = "同一行为可兼顾交代关系和引出疑问，保留接收者察觉或错过信号的时间。"
+        elif "creative" not in routes:
+            load = "同一时刻只突出一个辨认对象，允许一镜完成多个信息节点。"
         else:
             load = "连续位移可共享一个目标。新威胁、形态变化、场地改变各自需要辨认时间。"
         if seconds and seconds <= 6:
             load += "短段保留一个主要改变，前因合入起势，结果从动作内部带出。"
         if re.search("拆条|分段生成|多条|多段生成", clean):
-            load += "按可接续的动作交界分段，继承握点、轴线、残留和下一段起速。"
+            load += "按可接续的动作交界分段，继承朝向、轴线、光线和下一段起速。"
         spec["load"] = load
-    if mode not in ("subtext", "performance"):
+    if "creative" in routes or mode == "impact_only":
         spec["impact"] = design(text, routes)
     if "creative" in routes:
         from scene_direction import build
-        scene = build(brief, spec, sources or {})
+        scene = build(brief, spec, sources or {}, routes)
         spec["scene_plan"] = scene
         if len(scene["shots"]) > 1:
             spec["rhythm"] = [dict(span=x["span"], purpose=x["camera"]["priority"],
