@@ -350,7 +350,7 @@ def choose(rows, text, routes, texts=None):
     from combat_direction import ACT, KITE
     if "creative" in routes:
         include("film-6066")
-        if not fixed and re.search(ACT, query, re.I):
+        if not fixed and ("game_camera" in routes or re.search(ACT, query, re.I)):
             include("hui-3588")
         if hit(KITE + "|对攻|追击|格挡|破锁|攻防|逼近|追兵|反击|交锋"):
             include("TD")

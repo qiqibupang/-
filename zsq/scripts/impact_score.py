@@ -69,7 +69,7 @@ def frame_policy(text, required, unique):
                 palette="现场暗部、施力主色、白色受力边三层；保留指定色，按受力方向扩大形状")
 
 
-def arrange(spec, shots, gallery, fixed=False):
+def arrange(spec, shots, gallery, fixed=False, player=False):
     """Select reversals in order. Preserve adjacent exchanges, never invent contact."""
     if not spec:
         return
@@ -105,6 +105,23 @@ def arrange(spec, shots, gallery, fixed=False):
         return hit["level"] == 5, bool(key), hit["level"], i
 
     selected = sorted(range(len(pool)), key=priority, reverse=True)[:limit]
+    if player:
+        # Spread attention across decisions before assigning secondary impacts.
+        # A collision with scenery is often a consequence of the same strike.
+        from game_camera import motif
+        order = sorted(range(len(pool)), key=priority, reverse=True)
+        selected, moments, kinds = [], set(), set()
+        for distinct in (True, False):
+            for i in order:
+                idx, beat, _ = pool[i]
+                kind, _, _ = motif(beat["cue"], beat["family"])
+                if len(selected) >= limit or i in selected:
+                    continue
+                if distinct and (idx in moments or kind in kinds):
+                    continue
+                selected.append(i)
+                moments.add(idx)
+                kinds.add(kind)
     chosen = [pool[i] for i in sorted(selected)]
     accents = []
     for ordinal, (idx, hit, key) in enumerate(chosen):
@@ -130,7 +147,7 @@ def arrange(spec, shots, gallery, fixed=False):
 
 
 TOUCH = r"触|击|打|压|架|穿|撞|砸|拍|掀|拦|挑|刺|切|斩|封|碰|扣|勒|锁|咬|合|绷|抵|抡|扎|劈|锤|扫|磕|钉|绞|入|顶|崩|紧|裂|挤|斜挡|相交|缠|破|擦|落|下沿|合拢|冻|凝|显形|封住"
-FORM = r"纹|弧|切线|亮边|轮廓|反相|反色|负形|闪|亮|剪影|色|白|黑|线|口|光|痕|影|楔|环|裂|碎|钉|角|链|收拢|翻转|硬边|明暗|星芒"
+FORM = r"十字|纹|弧|切线|亮边|轮廓|反相|反色|负形|闪|亮|剪影|色|白|黑|线|口|光|痕|影|楔|环|裂|碎|钉|角|链|收拢|翻转|硬边|明暗|星芒"
 RESULT = r"退|滑|冲|崩|破|断|沉|压|动|停|响|飞|弯|撞|弹|震|砸|跪|偏|折|爆|裂|碎|扬|甩|翻|失|坠|摔|抬|倾|陷|摇|晃|掉|落|松|屈|滚|下|散|掀|侧|躲|歪|仰|僵|勒|张|起|颤|拉|拽|错|撑|扑|绷|脱|刺入|倒|正|斜|带开|撕开"
 WEAK = r"^(?:(?:一帧|一点|几粒|局部|点点|一丝|一小|贴刃|一弯|一缕|一团|沿刃|仅|微|明|金|银|白|色|亮|冷|火|短|小|的|闪|迸|溅|出|芒|星|光|刺|裂|跳|喷|散|花|开)+)$"
 
@@ -153,6 +170,7 @@ def inspect_accents(spec, evidence, spans, body):
     # Where events were inferred, allow the writer to add real contacts, but
     # still require each planned reversal in its own time window.
     pending = list(expected)
+    shapes = {}
     for i, ((start, end), item) in enumerate(zip(spans, evidence)):
         hit, look, after = [item[k].strip() for k in ("hit", "look", "after")]
         tag = f"冲击{i+1}"
@@ -167,13 +185,24 @@ def inspect_accents(spec, evidence, spans, body):
                 target = {}
         if target:
             pending.pop(0)
+        game = target.get("frame", {}).get("game")
+        if game:
+            kind = game["change"]
+            # Compare the visual construction, ignoring a mere change of colour.
+            signature = re.sub(r"一帧|[红橙黄绿青蓝紫金银灰粉黑白冷亮色的]", "", look)
+            if signature and signature in shapes and shapes[signature] != kind:
+                issues.append(tag+"不同受力只换色，未改变冲击形状")
+            shapes[signature] = kind
+            if ((kind == "挑开" and re.search("下压|向下|下坠", look)) or
+                    (kind == "压架" and re.search("上挑|向上|上扬", look))):
+                issues.append(tag+"冲击形状与实际力向相反")
         if target.get("key") and role(hit) and role(hit) != target["key"]:
             issues.append(tag+"与计划受力类型不一致")
         if target.get("frame", {}).get("level", 0) >= 4 and re.fullmatch(WEAK, look):
             issues.append(tag+"重击只有局部发亮，缺少能读出力向的结构")
         if not policy.get("strong"):
             continue
-        if re.fullmatch(WEAK, look) or not re.search("线|影|楔|环|纹|块|面|弧|缝|扣|链|反相|裂|翻转|剪影|形|断|痕|角|轮廓|明暗|星芒|扇", look):
+        if re.fullmatch(WEAK, look) or not re.search("十字|线|影|楔|环|纹|块|面|弧|缝|扣|链|反相|裂|翻转|剪影|形|断|痕|角|轮廓|明暗|星芒|扇", look):
             issues.append(tag+"缺少冲击主形，普通火花不足")
         frame = target.get("frame", {})
         if frame.get("level") == 5 and not policy.get("local") and not re.search("全幅|整幅|满屏|全屏|整个画面|全画面|全构图|整张", segment):
@@ -186,7 +215,7 @@ def inspect_accents(spec, evidence, spans, body):
             issues.append(tag+"卡肉应与单帧变调分开，常规目标2至8帧")
         if not policy.get("no_shake") and frame.get("shake1080") != [0, 0] and not re.search("震|振|后坐|后冲|回弹|回稳", segment):
             issues.append(tag+"缺机位受力")
-        if not re.search("回彩|复色|恢复原色|回到原色|恢复实景|回实景|回到实景|恢复常速", body):
+        if not re.search("回彩|复色|恢复原色|回到原色|恢复实景|回实景|回到实景|恢复常速|原色不变", segment if game else body):
             issues.append(tag+"缺回彩承接")
     if pending:
         issues.append("计划中的重音缺失或与对应时间段不一致")

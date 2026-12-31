@@ -28,6 +28,8 @@ def note(text, label, size=3):
 def template(plan):
     scene = plan["director"]["scene_plan"]
     data = dict(brief=plan["brief_sha256"], intro="", outro="", shots=[])
+    if "game_camera" in scene:
+        data["game_camera"] = scene["game_camera"]
     for shot in scene["shots"]:
         require(shot["span"], "先在 context 定下分段剧本，再运行 plan")
         data["shots"].append(dict(span=shot["span"], focus=shot["camera"]["priority"],

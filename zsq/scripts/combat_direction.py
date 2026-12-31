@@ -15,7 +15,7 @@ FINISH = r"终击|终结|压垮|收势|落掌|决胜|收刀|收招"
 STILL = r"(?:站桩|站定|原地不动|原地(?:连射|施法|循环|射击)|停步不动|驻足|停在原地|双脚不动)"
 TURN = r"转身(?:背对|逃|向后跑|往后跑|就跑|奔逃)|背对(?:敌|追|对手|来人|对方)|掉头(?:跑|逃)|面朝(?:退路|后方)|转头逃跑"
 FAKE_CUT = r"硬切|切到|反打镜头|跳切|切换机位|切成|切敌方|绕到(?:身前|正前|前方)|转到正面|改成侧拍|第一人称|跟着?(?:箭头|弹道|子弹)飞"
-DENIED = r"(?:不许|不准|不得|不要|不能|从未|没有|未曾|并未|避免|严禁|禁止|绝不|不再|拒绝|不(?=原地|切|站|转身|追|绕|掉头|停在|背对|跳切)|无(?=沟|断|黑|切|镜头|跳|硬切|台阶|深|裂|隔))[^，。；、,\n]*"
+DENIED = r"(?:不许|不准|不得|不要|不能|从未|没有|未曾|并未|避免|严禁|禁止|绝不|不再|拒绝|不(?=跟刀|跟着箭|跟随弹道|切换|换肩|追弹|追刀|换机位|原地|切|站|转身|追|绕|掉头|停在|背对|跳切)|无(?=沟|断|黑|切|镜头|跳|硬切|台阶|深|裂|隔))[^，。；、,\n]*"
 
 
 def shown(text):
@@ -70,10 +70,21 @@ def direct(brief, scene, fx, gallery, routes):
     text = brief["request"] + "\n" + brief.get("context", "")
     is_camera = brief["stage"] != "script"
     rules = scene["constraints"] = intent(text, scene["fixed"], is_camera)
+    from game_camera import configure, apply, OTHER, REJECT
+    if "game_camera" in routes:
+        cfg = scene["game_camera"] = configure(brief)
+        rules["act"] = True
+        if cfg["stationary"]:
+            rules["retreat"] = False
+        elif cfg["profile"] == "retreat" and (brief.get("game_camera", {}).get("profile") == "retreat"
+                                               or re.search("退射|退战|倒退连射|退打|边后?退边|倒退甩", text)):
+            rules["retreat"] = True
+    elif re.search(REJECT, brief["request"], re.I) or re.search(OTHER, positive(brief["request"])):
+        rules["act"] = False
     shots = scene["shots"]
     raw = [s for _, s in split(text)] or [text]
     available = {x["id"]: x for x in gallery}
-    arrange(fx, shots, gallery, scene["fixed"])
+    arrange(fx, shots, gallery, scene["fixed"], player="game_camera" in scene)
     previous = ""
     for index, (shot, raw_body) in enumerate(zip(shots, raw)):
         body = positive(raw_body)
@@ -114,6 +125,8 @@ def direct(brief, scene, fx, gallery, routes):
                                  inherit=previous, camera=camera if is_camera else {},
                                  impacts=accents, methods=list(dict.fromkeys(k for k in refs if k in available)))
         previous = body[-64:]
+    if scene.get("game_camera"):
+        apply(scene, brief, raw)
     return scene
 
 
@@ -122,6 +135,9 @@ def inspect_blocking(scene, chunks, body, camera):
     if not rules:
         return []
     errors = []
+    if camera and scene.get("game_camera"):
+        from game_camera import inspect
+        errors.extend(inspect(scene, chunks, body))
     active = shown(body)
     if rules["flat"] and re.search("断崖|沟壑|峡谷隔|隔着深沟|隔岸|隔崖|两岸对峙|隔着裂谷|深渊横", active):
         errors.append("平地要求与隔断地形冲突")
@@ -142,7 +158,7 @@ def inspect_blocking(scene, chunks, body, camera):
         tag = f"第{i}段"
         if flags["mobile"]:
             if re.search(STILL, fragment) or not re.search(STEP, re.sub(
-                    r"(?:相机|镜头|摄影机|背景|旗杆|对手|追兵|敌人)[^，。；\n]{0,12}(?:后退|倒退|后撤)", "", fragment)):
+                    r"(?:相机|镜头|摄影机|背景|旗杆|(?<!面对)(?<!面朝)(?<!正对)(?<!面向)(?<!朝着)(?<!盯着)(?:对手|追兵|敌人))[^，。；\n]{0,12}(?:后退|倒退|后撤)", "", fragment)):
                 errors.append(tag+"缺少角色的实际退步，不能以站桩或退镜替代")
             if flags["fire"] and not re.search(FIRE, fragment):
                 errors.append(tag+"后撤中缺少持续出手")
@@ -151,6 +167,6 @@ def inspect_blocking(scene, chunks, body, camera):
         if flags["escape"] and not re.search(REVERSE+"|撬|崩断|拉脱|链尾断", fragment):
             errors.append(tag+"缺少破锁或脱困的动作")
         view = re.sub("变线切到(?:街心|中路|侧翼|外侧|左侧|右侧)", "", fragment)
-        if camera and rules["act"] and scene["continuous"] and re.search(FAKE_CUT, view):
+        if camera and rules["act"] and not scene.get("game_camera") and scene["continuous"] and re.search(FAKE_CUT, view):
             errors.append(tag+"连续玩家视角被中途改机位或追弹打断")
     return errors

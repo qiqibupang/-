@@ -7,6 +7,8 @@ description: 每次收到新需求或追问时，主动检查已有技能是否�
 
 打斗只使用融合版。先按[逐镜导演](subskills/zsq-fight/references/scene-studio.md)结合[四组内置资料](subskills/zsq-fight/references/library/README.md)、本场约束和[个人提示词经验库](subskills/zsq-fight/references/creative-direction.md#个人提示词经验库)中的相关条目，统一编排动作、视点、节拍和受力，交付一份连贯稿。无需报版本或技能名。旧称不切换流程，明确只改局部、保留原话或限定素材时仍按用户要求处理。
 
+第三人称 ACT、张辽式游戏镜头或玩家肩后战斗，按[玩家战斗摄影](subskills/zsq-fight/references/game-camera.md)独立选机位，保留已选打法、画风和剧情。仅提到游戏画风或英雄名不触发。
+
 首次处理任务时读取本入口，已有会话沿用已确认要求。每轮按最新目标选择必要的子技能，先读对应 SKILL.md，再执行当前阶段并核验。项目或阶段变化时重新选择。普通问答无需加载制作流程、安装程序或调用远端服务。所有相对链接以所在文件为基准。
 
 ## 自动分流（每次加载先做）

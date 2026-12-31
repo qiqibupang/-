@@ -75,6 +75,10 @@ RULES = {
         "rhythm": "给出快慢、主视觉与收束，检查命中时机、遮挡和余势，按需留峰值",
     }),
     "variation": (["creative"], [], {"contrast": "脱掉镜头与光效，比较相邻和回归招式的受力、应对与局面变化"}),
+    "game_camera": (["fight"], [FR + "game-camera.md"], {
+        "player_view": "逐段检查操控者、同肩视点、地标视差和材质光照，排除追弹和旁观剪法",
+        "game_payoff": "检查同一地标如何改变选择和证明结果；有冲击或终结时对照接触前后与余势",
+    }),
     "combat_review": (["fight", "visual"], [AR + "review-checklist.md"], {
         "exchange": "连续攻防与可感知信号",
         "tension": "张力与对手可选空间变化",
@@ -136,6 +140,9 @@ def expand(brief):
         raise ValueError("stage/features 不在支持范围内")
     todo = {"base", stage, *features}
     text = brief["request"] + "\n" + brief.get("context", "")
+    explicit_game = "game_camera" in brief or "game_camera" in features
+    if explicit_game and stage not in {"prompt", "board", "review"}:
+        raise ValueError("game_camera 仅用于提示词、分镜或审片")
     if stage in {"board", "prompt", "review", "design", "generate"}:
         if re.search(r"冰川|bingchuan", text, re.I):
             todo.add("bingchuan")
@@ -174,6 +181,20 @@ def expand(brief):
         hits = {name for name, pattern in SIGNALS.items() if re.search(pattern, routed, re.I)}
         if current_only:
             hits.update(name for name in ("role", "vertical", "art") if re.search(SIGNALS[name], text, re.I))
+        if stage in {"prompt", "board", "review"}:
+            from game_camera import wants, configure, OTHER, REJECT
+            from director_core import FIXED, positive
+            blocked = (fixed or effect_edit or current_only or
+                       re.search(FIXED, positive(text)) or re.search(OTHER, positive(request)) or
+                       re.search(REJECT, request, re.I))
+            if explicit_game and blocked:
+                raise ValueError("game_camera 与本次固定视点、局部修改或排除条件冲突")
+            battle = ("fight" in hits | todo or re.search(
+                r"近战|退战|远程退射|重装强攻|高速游击|首领战|张辽式|张辽(?:那种|这套).{0,5}游戏镜头|"
+                r"刀枪硬碰|肩撞破甲|挑飞长枪|甩墨|敌人|对战|首领攻|压制对手", routed))
+            if not blocked and (explicit_game or (battle and wants(brief))):
+                configure(brief)
+                hits.update({"game_camera", "fight"})
         if stage == "design" or not (hits | todo).intersection({"fight", "fast", "finisher"}):
             hits -= {"ability", "multi", "fast", "fight", "finisher", "command"}
         action = (hits | todo) & {"fight", "fast", "finisher", "creative", "variation", "ability", "multi", "combat_review"}

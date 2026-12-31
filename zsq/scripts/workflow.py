@@ -11,7 +11,7 @@ from workflow_rules import expand
 from director_core import SPAN
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines", "preserve", "approach", "studio"}
+FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines", "preserve", "approach", "studio", "game_camera"}
 
 
 def require(condition, message):

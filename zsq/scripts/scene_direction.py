@@ -185,9 +185,15 @@ def inspect_shots(scene, body, camera=True):
                 errors.append(tag + "违反固定机位")
             # "变线切回街心" describes a fighter's path, not an edit.
             edit_words = re.sub(r"(?:变线|侧身|斜向|抢步|交叉步|横移|变向|加速|冲刺|扭身)切(?:回|至|到)(?!画面|镜头|特写|近景|全景|侧拍)", "", words)
+            player_segments = scene.get("game_camera", {}).get("segments", [])
+            if player_segments and not timed and i <= 1:
+                edit_words = re.sub(r"(?:唯一一次|首次|登场后|定势后)切镜(?=.{0,22}(?:第三人称|玩家|肩后))", "进入", edit_words, count=1)
+            if player_segments and i == player_segments[0] and i > 0:
+                edit_words = re.sub(r"^(.*?)(?:切至|切镜到)(?=.{0,14}(?:第三人称|玩家|肩后|右后|左后))", r"\1进入", edit_words, count=1)
             if scene["continuous"] and re.search(r"硬切|切至|切回|换机位|切镜", edit_words):
                 errors.append(tag + "连续视点被切断")
-            if not scene["continuous"] and not re.search(CAMERA, words):
+            player = spec.get("direction", {}).get("game") and scene.get("game_camera", {}).get("continuous")
+            if not scene["continuous"] and not player and not re.search(CAMERA, words):
                 errors.append(tag + "缺可辨认的机位或运动")
             if row:
                 paths.append(words.strip())
@@ -200,6 +206,6 @@ def inspect_shots(scene, body, camera=True):
             for name in spec["actions"]:
                 if not re.search(action_terms[name], segment):
                     errors.append(tag + "漏掉剧本动作或需核对等义写法 " + name)
-    if not scene["continuous"] and len(paths) >= 3 and max(paths.count(x) for x in set(paths)) >= 3:
+    if not (scene["continuous"] or scene.get("game_camera", {}).get("continuous")) and len(paths) >= 3 and max(paths.count(x) for x in set(paths)) >= 3:
         errors.append("三段以上重复同一运镜，检查是否需要连续或固定机位")
     return errors

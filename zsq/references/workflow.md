@@ -4,6 +4,8 @@
 
 适用于有实际交付物的工作，包括只交文字的分镜和提示词。纯问答、进度答复、澄清和已写清的单一小改可直接聚焦核对。用户要求简短、只给正文或只点名一个技能时，检查在后台完成。不要让用户填写检查表。用户要求的格式、阶段和授权优先。
 
+战斗分镜与投词可直接说第三人称玩家跟拍，也可选 [game_camera](../subskills/zsq-fight/references/game-camera.md)。它和既有打法独立，只有需要指定才填参数。
+
 ## 先确定范围
 
 新写剧本、分镜和视频提示词，按[叙事导演](../subskills/zsq-director/SKILL.md)确定调度与镜头承接。涉及交锋再按[动作创作与核验](../subskills/zsq-fight/references/creative-direction.md)把 director 的构思和实际任务对应，再写正文。只给冲击帧、只换角色或只评审时保留原编排。snapshot 生成的 direction 空表仅供本机复核，check 同时绑定方法与可选资料。restore 需要重核取舍。
