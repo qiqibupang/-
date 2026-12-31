@@ -41,6 +41,7 @@ def template(plan):
 
 def render(plan, data):
     """Compose only authored phrases. Don't publish private notes or source excerpts."""
+    require(not plan.get("intake", {}).get("questions"), "先回答未决创作选择，再编排正文")
     require(data["brief"] == plan["brief_sha256"], "工作稿与剧本不匹配")
     scene = plan["director"]["scene_plan"]
     shots = scene["shots"]

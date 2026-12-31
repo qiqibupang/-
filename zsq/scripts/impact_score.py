@@ -158,7 +158,9 @@ def inspect_accents(spec, evidence, spans, body):
     issues = []
     chunks = split(body)
     # Ignore global labels, count authored numbered hits in the actual action.
-    marks = re.findall(r"(?:冲击帧|命中帧|闪帧)\s*(?:[①-⑳]|第?[一二三四五六七八九十\d]+(?=[，：、. ]))", body)
+    marks = re.findall(r"(?:冲击帧|命中帧|闪帧)\s*(?:[①-⑳]|第?[一二三四五六七八九十\d]+(?=[，：、. ]))|第[一二三四五六七八九十\d]+处(?:冲击帧|命中帧|闪帧)", body)
+    if marks and re.search(r"终击(?:连续)?[两二2]帧", body) and not re.search(r"处冲击帧，终击|冲击帧[①-⑳]，终击", body):
+        marks.append("终击")
     count = policy.get("count") or max(len(expected), len(marks))
     if count and (len(evidence) < count or (policy.get("count") and len(evidence) != count)):
         issues.append(f"冲击重音应核对{count}处，实际{len(evidence)}处")

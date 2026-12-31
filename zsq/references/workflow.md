@@ -12,13 +12,16 @@
 
 1. 用原始要求、已确认上下文和实际输入判断当前阶段。保留有效的限制及已有选择。按主入口和子技能递归读本轮适用的指南，直到没有新要求。相同指南只处理一次。只展开实际命中的条件分支。已明确打法或已选模型的同一任务不重问。
 2. 由助手把语义判断写入本机私有任务目录的 brief.json。记录原始任务、必要上下文、阶段、补充功能、预期文件及检查项。避免写入凭证、素材内容和无关历史。只交聊天文字时使用临时目录留存与答复一致的正文或核对记录。不要把这些临时记录提交到共享仓库。
-3. 从 zsq 根目录运行下列命令。开工前 plan，完成终稿后 snapshot，填写验收证据后 check。始终使用同一份需求。路径相对 brief 所在目录解析，命令中的文件参数相对当前目录。已有记录不会被覆盖。
+3. 从 zsq 根目录运行下列命令。先按[口语需求分析](intake.md)运行 intake 并回填确认的选择。待答时暂停依赖该选择的创作。开工前 plan，完成终稿后 snapshot，填写验收证据后 check。始终使用同一份需求。路径相对 brief 所在目录解析，命令中的文件参数相对当前目录。已有记录不会被覆盖。
 
 ```sh
+python -B -X utf8 scripts/workflow.py intake /private/task/brief.json /private/task/options.json
 python -B -X utf8 scripts/workflow.py plan /private/task/brief.json /private/task/plan.json
 python -B -X utf8 scripts/workflow.py snapshot /private/task/brief.json /private/task/plan.json --out /private/task/run.json
 python -B -X utf8 scripts/workflow.py check /private/task/brief.json /private/task/run.json
 ```
+
+版本 2 的 plan 保存 intake 选择及来源。只要问题未决就不能进入 snapshot 或逐镜成稿。旧计划先保留需求与选择，重新生成计划再复核。快打额外填写 [tempo](intake.md#核对创作证据)。
 
 将 /private/task 换为真实本地目录。使用 Python 3.9 以上标准库。清单示例只含本轮要交的文字，实际生成另按原流程核对授权。
 
@@ -38,7 +41,7 @@ python -B -X utf8 scripts/workflow.py check /private/task/brief.json /private/ta
 ```
 
 - stage 选当前交付阶段。board 为定时分镜，prompt 为视频提示词，design 为视觉设定，review 为审片，generate 为实际生成，technical 为改名、转码等技术交付。只写未定时间的剧情或动作大纲用 script，其他通用任务用 task 加对应检查，不能借此跳过已要求的分镜验收。制作跨阶段时逐阶段核对。
-- `request` 保留用户原话。`context` 只写当前有关的素材事实、已有决定和限制。`features` 由助手主动补齐，不等关键词命中。例如上轮是两人用刀枪快速交手，本轮说“两道光把手都挡住了，就改这个”。从上文和素材核实后选 `fight`、`fast`、`multi`、`ability`、`vfx`，锁住动作、机位和时序。相同的“没劲”若指按钮回弹，应查动效，不能套用打斗。用途仍未知时先问用途，不先建制作计划。
+- `request` 保留用户原话。`context` 只写当前有关的素材事实、已有决定和限制。`features` 由助手主动补齐，不等关键词命中。例如上轮是两人用刀枪快速交手，本轮说“两道光把手都挡住了，就改这个”。从上文和素材核实后选 `fight`、`multi`、`ability`、`vfx`，锁住动作、机位和时序。相同的“没劲”若指按钮回弹，应查动效，不能套用打斗。用途仍未知时先问用途，不先建制作计划。
 - 可用能力包括 direction（公共导演）、showcase（人物展示）、transition（剧情转场）、creative（重编动作）、variation（多拍比较）、performance（文戏）、impact_only（只加冲击帧）、fight、multi、ability、fast、command、finisher、vfx、motion、vertical、role、art、visual、ad、kling45、bingchuan、jimeng、ae、openmontage。分镜兼交提示词时加 prompt。自动信号只帮助发现遗漏，不能代替审阅。仅核对当前交付阶段，技术改名不因旧片含打斗而重做创作。静态持械设定不触发武打。不得用技术阶段绕开创作检查。
 - 仅当正文需要逐字保留片段时用 preserve，按原顺序列出字符串。只加冲击帧且不能改原文时，在拟插入位置分开完整原句，原始时序照旧。以当前要求为准，在 context 里删除已撤销的限制，避免过期内容影响判断。
 - 查看生成的 routes、guides、checks，逐一对照实际子技能。脚本通过 [规则表](../scripts/workflow_rules.py) 递归展开已登记依赖，未覆盖的规则、任务特有限制、新指南和用户验收项逐项加入 extra，写明唯一名称、zsq 内相对路径与要求。用户明确排除的内容按实际范围记录，不得用扩大授权消除检查项。若范围、指南或选定版本变化，更新需求并另建记录，只复用未变且仍能核实的证据。上下文恢复后重新核对原始要求和未完成项。

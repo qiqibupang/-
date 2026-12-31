@@ -7,11 +7,12 @@ from pathlib import Path
 import re
 import sys
 
-from workflow_rules import expand
+from intake import analyze
+from acceptance import examine, timing
 from director_core import SPAN
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines", "preserve", "approach", "studio", "game_camera"}
+FIELDS = {"request", "stage", "context", "features", "extra", "files", "seconds", "timelines", "preserve", "approach", "studio", "game_camera", "intent"}
 
 
 def require(condition, message):
@@ -44,7 +45,7 @@ def digest(data):
 def plan(brief):
     require(not brief.keys() - FIELDS, "未知需求字段 " + str(brief.keys() - FIELDS))
     require(string(brief.get("request")) and isinstance(brief.get("context", ""), str), "缺少需求或上下文类型错误")
-    routes, guides, checks = expand(brief)
+    effective, routes, guides, checks, intake = analyze(brief)
     require(brief.get("approach", "fusion") == "fusion",
             "仅支持融合版。请删除旧 approach 参数，使用原需求重新生成计划和工作稿。")
     if "studio" in brief:
@@ -81,19 +82,19 @@ def plan(brief):
         require(isinstance(phrases, list) and phrases and all(map(string, phrases)), "preserve 应按原文顺序列出受保护片段")
         require({"direction", "impact_only"}.intersection(routes), "只在创作或冲击帧编辑阶段指定 preserve")
     signature = digest(json.dumps(brief, sort_keys=True, allow_nan=False).encode())
-    result = {"version": 1, "brief_sha256": signature, "routes": routes, "guides": docs,
+    result = {"version": 2, "intake": intake, "brief_sha256": signature, "routes": routes, "guides": docs,
             "checks": {key: dict(rule=rule, status="pending", file="", quote="", result="")
                        for key, rule in checks.items()}}
     if {"direction", "impact_only"}.intersection(routes):
         from directing import compose
         from fight_library import select, personal_notes
-        text = brief["request"] + "\n" + brief.get("context", "").replace("\n", " ")
+        text = effective["request"] + "\n" + effective.get("context", "").replace("\n", " ")
         sources = select(text, routes)
         if "fight" in routes:
             notes = personal_notes(text)
             if notes:
                 sources["personal_notes"] = notes
-        result["director"] = compose(brief, routes, text, sources)
+        result["director"] = compose(effective, routes, text, sources)
         scene = result["director"].get("scene_plan")
         if scene and brief["stage"] in {"board", "prompt"} and scene["shots"][0]["span"]:
             require(timed, "已有剧本时间，请在 timelines 和 seconds 中登记正文与时长")
@@ -140,8 +141,12 @@ def file_hash(path):
 def snapshot(brief, record, folder, protected=()):
     """Start a fresh, pending review for one immutable set of deliverables."""
     fresh = plan(brief)
-    for key in ("brief_sha256", "guides", "version", "routes", "creative", "director"):
+    for key in ("brief_sha256", "intake", "guides", "version", "routes", "creative", "director"):
         require(record.get(key) == fresh.get(key), "计划已变化，须重新规划")
+    require(not fresh["intake"]["questions"], "先完成 grilling 未决项并重做 plan")
+    if "tempo" in fresh["checks"]:
+        target = timing(brief)
+        fresh["tempo"] = dict(start=target["start"], end=target["end"], events=[])
     fresh["sha256"] = {}
     for name in brief["files"]:
         path = local(folder, name)
@@ -156,7 +161,7 @@ def snapshot(brief, record, folder, protected=()):
 def verify(brief, record, folder, protected=()):
     expected = plan(brief)
     problems, texts, results, citations = [], {}, set(), set()
-    for key in ("version", "brief_sha256", "routes", "guides", "creative", "director"):
+    for key in ("version", "intake", "brief_sha256", "routes", "guides", "creative", "director"):
         if record.get(key) != expected.get(key):
             problems.append(key + " 与需求或本地指南不一致，请重新规划")
     actual = record.get("checks")
@@ -207,13 +212,14 @@ def verify(brief, record, folder, protected=()):
     if "studio" in brief:
         from scene_studio import validate_delivery
         problems.extend(validate_delivery(brief, expected, folder))
+    problems.extend(examine(brief, expected, record, folder))
     return problems
 
 
 def restore(brief, record):
     """Restore plan fields without certifying any work or reusing a stale plan."""
     fresh = plan(brief)
-    for key in ("brief_sha256", "guides", "version", "creative", "director"):
+    for key in ("brief_sha256", "intake", "guides", "version", "creative", "director"):
         require(record.get(key) == fresh.get(key), "需求或指南变动，请另建记录")
     if "sha256" in record:
         fresh["sha256"] = record["sha256"]
@@ -233,7 +239,7 @@ def restore(brief, record):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("plan", "snapshot", "check", "restore"))
+    parser.add_argument("mode", choices=("intake", "plan", "snapshot", "check", "restore"))
     parser.add_argument("brief", type=Path)
     parser.add_argument("record", type=Path)
     parser.add_argument("--out", type=Path, help="new record for snapshot/restore")
@@ -244,6 +250,13 @@ def main():
         brief = load(args.brief)
         folder = args.brief.resolve().parent
         protected = {args.brief.resolve(), args.record.resolve()}
+        if args.mode == "intake":
+            _, routes, guides, checks, intake = analyze(brief)
+            result = dict(intake, routes=routes, guides=guides, checks=checks)
+            with args.record.open("x", encoding="utf-8") as out:
+                json.dump(result, out, ensure_ascii=False, indent=2)
+            print(intake["state"], json.dumps(intake["questions"], ensure_ascii=False))
+            return 0
         if args.mode != "check":
             if args.mode == "snapshot":
                 record = snapshot(brief, load(args.record), folder, protected)
@@ -253,6 +266,9 @@ def main():
                 record = plan(brief)
             with (args.out or args.record).open("x", encoding="utf-8") as out:
                 json.dump(record, out, ensure_ascii=False, indent=2)
+            if record["intake"]["questions"]:
+                print("ASK", json.dumps(record["intake"]["questions"], ensure_ascii=False))
+                return 3
             print(args.mode.upper(), *record["routes"], len(record["checks"]), "checks")
         else:
             problems = verify(brief, load(args.record), folder, protected)

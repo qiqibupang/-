@@ -1,5 +1,6 @@
 """Contract fixtures only. Run with numpy, opencv-python, ffmpeg and ffprobe."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,7 +9,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-SCRIPTS = Path(__file__).resolve().parents[1] / 'zsq/scripts'
+SCRIPTS = Path(os.environ.get('ZSQ_ROOT', Path(__file__).resolve().parents[1] / 'zsq')) / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 try:
     import cv2 as cv

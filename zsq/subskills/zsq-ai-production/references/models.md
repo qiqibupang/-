@@ -31,3 +31,9 @@
 - 生成前先看本表有没有已核实条目，再用实时接口核对一次；结果变化时更新本表。
 - 用户指定模型时按指定模型查，查到后同样补进表里。
 - 核对输入与输出时长和多镜支持。首尾帧默认按镜生成，可灵 4.5 战斗另见[专用分段规则](../../zsq-fight/references/kling-4.5.md#编排与分段)，连续续接和已有成片换角按[分段规则](continuity.md#镜头进入生成前)处理。
+
+2026-12-31 冰川对口型实测。list_media_models 列出的 vidu-lip-sync、kling-lip-sync、pixverse-lip-sync 均需显式 ratio=auto，模式 lip_sync。Vidu 1080p 实际受理后返回 vendor_permission_denied，提示暂不可用、未扣费，后续先核实渠道状态。
+
+2026-12-31 冰川对口型回片。kling-lip-sync 也返回 vendor_permission_denied，未扣费。pixverse-lip-sync 在 ratio=auto、1080p、5 秒档成功。实测 30 fps 输入 150 帧返回 152 帧，原音需另行连续回填并复核边界。
+
+2026-12-31 冰川 HappyWan 全能参考。实时列表显示 happywan 支持 2 至 45 秒及原生声音，1080p 全能参考输出和视频输入各每秒 1.20 元。以实际结算为准。
