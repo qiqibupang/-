@@ -54,7 +54,7 @@ class DirectorTests(unittest.TestCase):
 
     def test_arrow_block_preserves_single_contact(self):
         q = "固定机位，弓手射一箭，一面木盾挡下，水墨冲击帧只要一次，不能再添招"
-        d = self.draft(q, "弓弦弹回，箭掠过前柱，箭尖触盾，墨线缩向钉头，盾底压入土中。", stage="prompt")
+        d = self.draft(q, "弓弦弹回，箭掠过前柱，箭尖触盾，冲击帧局部黑白水墨，墨线缩向钉头成放射，短挫回彩，盾底压入土中。", stage="prompt")
         spec = self.record["director"]
         self.assertEqual(spec["mode"], "projectile")
         self.assertNotIn("variation", self.record["routes"])
@@ -71,7 +71,7 @@ class DirectorTests(unittest.TestCase):
 
     def test_impact_only_preserves_locked_action(self):
         q = "只给这段双刀打斗加水墨冲击帧，保留原动作"
-        body = "双刀抵住木棍，墨弧收拢，木棍弯下。"
+        body = "双刀抵住木棍，冲击帧半幅黑白水墨，墨弧收拢，短挫后震，回彩木棍弯下。"
         d = self.draft(q, body, preserve=["双刀抵住木棍", "木棍弯下"])
         self.assertNotIn("creative", self.record)
         self.assertNotIn("beats", d)

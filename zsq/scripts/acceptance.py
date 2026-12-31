@@ -81,7 +81,7 @@ def examine(brief, expected, record, folder):
     if not ({"tempo", "natural", "visible_impact", "pressure", "view_choice", "pacing_choice",
              "impact_style", "continuous_view", "finish", "opponent"} & checks.keys()):
         return errors
-    name = (brief.get("timelines") or brief["files"])[-1 if brief.get("timelines") else 0]
+    name = brief.get("submission") or (brief.get("timelines") or brief["files"])[-1 if brief.get("timelines") else 0]
     try:
         text = (Path(folder) / name).read_text("utf-8-sig")
     except OSError:
@@ -142,6 +142,6 @@ def examine(brief, expected, record, folder):
         spec = expected.get("director", {}).get("impact", {})
         if not spec.get("required") or not spec.get("policy", {}).get("strong"):
             errors.append("强冲击选择未传入命中检查")
-        if not re.search("明暗|反相|反色|负片|版画|剪影|色块|高反差|黑白|双色|抽色|撞色|轮廓线", positive(text)):
-            errors.append("缺少可辨的冲击画面变化，火星或普通发光不能代替")
+        if not expected.get("combat"):
+            errors.append("缺少逐处冲击复核计划")
     return errors

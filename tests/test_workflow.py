@@ -40,7 +40,7 @@ class WorkflowTests(unittest.TestCase):
 
     def complete(self):
         # Synthetic evidence tests structure, never judges creative quality.
-        self.record["direction"] = dict(file="分镜.md", fallback="把手势、落雷和倒旗安排在相继三拍",
+        self.record["direction"] = dict(file="正向.txt", fallback="把手势、落雷和倒旗安排在相继三拍",
                                         moments=dict(cue="左手下令", response="雷击盾阵", result="旗杆落下"))
         for key, item in self.record["checks"].items():
             quote = "左手下令" if key == "motion" else "双脚蹬地后升空"

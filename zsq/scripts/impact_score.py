@@ -45,7 +45,7 @@ def image(cue, family):
 def frame_policy(text, required, unique):
     request, _, context = text.rpartition("\n")
     current = request or text
-    count = re.search(COUNT + r"(?:高反差|强|重|清晰|不同的|明显的|局部|连续)*?(?:" + TAG + ")"
+    count = re.search(COUNT + r"(?:高反差|强|重|清晰|不同的|明显的?|局部|连续)*?(?:" + TAG + ")"
                       + "|(?:" + TAG + r")(?:共|要|有|放|给|加|安排|只要|仅)?" + COUNT, current)
     n = None
     if count:
@@ -54,7 +54,10 @@ def frame_policy(text, required, unique):
     if count and not n:
         raise ValueError("冲击帧数量须为正整数，十以上用阿拉伯数字")
     if not n:
-        carried = re.search(r"(?:沿用|保留|仍需|必须|继续)" + COUNT + "(?:" + TAG + ")", context)
+        carried = re.search(r"(?:^|[，。；、\s]|沿用|保留|仍需|必须|继续)" + COUNT +
+                            r"(?:高反差|明显的?|强|清晰|局部)*(?:" + TAG + ")", context)
+        if carried and re.search("之前|上次|旧稿|旧版|取消", context[:carried.start()][-12:]):
+            carried = None
         if carried:
             word = carried[1].replace("两", "二")
             n = int(word) if word.isdecimal() else "一二三四五六七八九十".find(word) + 1
@@ -217,7 +220,7 @@ def inspect_accents(spec, evidence, spans, body):
             issues.append(tag+"卡肉应与单帧变调分开，常规目标2至8帧")
         if not policy.get("no_shake") and frame.get("shake1080") != [0, 0] and not re.search("震|振|后坐|后冲|回弹|回稳", segment):
             issues.append(tag+"缺机位受力")
-        if not re.search("回彩|复色|恢复原色|回到原色|恢复实景|回实景|回到实景|恢复常速|原色不变", segment if game else body):
+        if not re.search("回彩|复色|恢复原色|回到原色|恢复实景|回实景|回到实景|恢复常速|原色不变", segment):
             issues.append(tag+"缺回彩承接")
     if pending:
         issues.append("计划中的重音缺失或与对应时间段不一致")

@@ -19,6 +19,8 @@ description: zsq 的打斗动作子技能。自动处理 AI 资产制作中的�
 
 ## 执行规则
 
+[战斗正文与实际提交](../../references/workflow.md#战斗正文与实际提交)贯穿各阶段。开写前看 combat.shots 与 frames，每次改写后逐击复核最终正文，生成时重新检查实际请求。
+
 新编或重排时先用[动作导演](references/director-methods.md)组织选择、压力和变化，再按[创作与核验](references/creative-direction.md)把计划落实到正文。箭矢、地空连击、阵法、法相和双人对轰按作用方式选拍法。仅加强命中时用[冲击设计](references/impact-design.md)，保留其余动作。
 
 1. 保留用户的角色、画风、武器侧、胜负、时长、画幅、素材和动作边界。用户只说“劈下”“突进”“命中”等，不擅自扩写成击杀、被挡、缴械或胜负。

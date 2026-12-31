@@ -11,6 +11,8 @@ GPT 生成新音频前先问用户是否需要，含默认带声视频与后期�
 
 ## 提交顺序
 
+战斗生成按[战斗正文与实际提交](../../references/workflow.md#战斗正文与实际提交)传入完整请求，用 preflight 和 submit_checked 复核并发送。压缩、改写或换附件后旧摘要失效，先核预算和授权。
+
 1. 用 list_media_models(media_type="image" 或 "video") 获取当前精确模型名、可选模式、画幅、质量、时长、音轨及参考上限。服务端契约优先于以下字段示例。查到的结论顺手更新[模型能力快照](../zsq-ai-production/references/models.md)并写日期。生图、改图和视频生成按[生成前选择模型](../../references/ai-media.md#生成前选择模型)列全可调用模型供用户选择，提交后核对返回型号。需要透明图时先核实原生透明支持与额外抠图费用，不因透明需求擅自改用其他模型。只检测连接时到此即可。
 2. 按[素材清单](../zsq-ai-production/references/continuity.md)核对授权范围。未授权外传的素材留在本地。核对已有平台资源可访问性。需要上传时使用 upload_asset(filename, file_base64, kind)，按当前限制处理大文件，回填返回的真实地址。每一项对应一个明确用途。
 3. 用 estimate_media_price 按实际模型、模式、数量、质量、时长和音轨估价，结合 get_my_quota 核对额度。区分报价、预算和结算。只有生成请求和相应费用授权均覆盖时才提交。不得把样片授权扩大到转正、重试或加量。

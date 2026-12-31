@@ -8,7 +8,7 @@ from impact_design import verify as verify_impact
 def empty_review(brief, plan):
     spec = plan["director"]
     sources = plan.get("creative", spec.get("sources", {}))
-    review = {"file": (brief.get("timelines") or brief["files"])[0],
+    review = {"file": brief.get("submission") or (brief.get("timelines") or brief["files"])[-1 if brief.get("timelines") else 0],
               "moments": {m["key"]: "" for m in spec["moments"]}}
     if "variation" in plan["routes"]:
         review["beats"] = []
@@ -75,7 +75,7 @@ def inspect(brief, plan, record, folder):
     if not isinstance(review, dict):
         return ["direction 缺少本场取舍和动作对照"]
     name = review.get("file")
-    if name not in (brief.get("timelines") or brief["files"]):
+    if name != empty_review(brief, plan)["file"]:
         return ["direction.file 必须指向终稿正文"]
     try:
         path = (Path(folder)/name).resolve()

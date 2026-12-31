@@ -60,3 +60,19 @@ python -B -X utf8 scripts/workflow.py check /private/task/brief.json /private/ta
 - check 重新推导清单，核对需求与指南版本、必填项、证据原文、文件及时间线。退出码 0 表示结构通过，1 列出漏项或证据问题，2 表示输入或运行错误。修正根因并重新运行，终稿有改动时重新核对。遇到确实无法消除的阻塞，交付可核实的部分并说明缺项。脚本不可用时先修复，确实无法运行则按同表人工核对并明示未运行。任何检查都不能授权生成、付费、改片、上传、公开或重复执行。
 - 漏掉已规划的行时，运行 `python -B -X utf8 scripts/workflow.py restore brief.json run.json --out repaired.json` 恢复缺行，重新执行缺项并复查 audit，再对 repaired.json 执行 check。旧记录保持原样。需求或指南变动须重新 plan，禁止自动填通过。
 - 本脚本按技能指令调用，无法在宿主层拦截回复。它不能判断语义真假、画面美感、外部授权真实性或发现从未写入的背景。禁止只凭退出码宣称内容通过。维护时在仓库根目录运行 `python -B -X utf8 -m unittest discover -s tests`，复现实际遗漏时补脱敏用例。
+
+## 战斗正文与实际提交
+
+1. 脚本、分镜、投词、生成各阶段保留本轮原话。将已定的攻防、镜头、命中数量及时间段逐行写入 context。重投时继承已批准的这些条件，改词后重做检查。明确禁用、固定机位、只改局部按原范围处理。
+2. 先读 plan.combat.shots 与 frames，逐招安排武器带出的形色、换向收束、跟随与地标、对手如何拆解。每个重音写在对应实触处，逐一给出主形、具体笔触、独立明暗配色、覆盖范围、卡肉和顺势震镜、回彩后的重心变化。禁用项不加。分段内用自然句，不靠片尾总则、全局风格或一句高反差补齐。两帧连续变调仍属同一次接触。帧数为目标，另验原片。
+3. 用 submission 指明 files 中的模型正文，提供 timelines 时其末项须相同。只发一份终稿。多份候选分别建记录。scene_studio 模板的 combat 供创作参考，render 和 check 复核正文。生成单独建 stage 为 generate 的记录，保留同一时间线与禁止项。改动提示词、附件、费用或参数都要重新复核授权范围。
+4. 战斗生成统一通过 scripts/workflow.py 的函数调用。先用真实的完整参数构造 payload，prompt 应与 UTF-8 终稿逐字相同。按下例操作，send 为宿主已授权的单次发送函数，实际成功以平台任务号为准。不要将带签名的地址或密钥存入记录。检查失败时停在本地，修订后重新审查。网络结果不明先查原任务。
+
+```python
+receipt = workflow.preflight(brief, folder, payload)
+# 确认素材、音轨、预算和授权后，用同一请求发送一次
+result = workflow.submit_checked(brief, folder, payload, receipt, send)
+# 立即在本地记录真实 task_id，交付时将 receipt 放入 snapshot 的 submitted
+```
+
+5. 实际交付再做 snapshot 和 check，film、camera、exchange、accents 逐项引用终稿，并核对成功回执。脚本仅能识别部分中文句型。人工逐招核对主客体、空间因果、实际画风与原片效果。检查通过不代表平台生成必然符合目标，也不能当成付费授权。
