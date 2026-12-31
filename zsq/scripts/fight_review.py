@@ -107,6 +107,15 @@ def inspect(brief, plan, record, folder):
                 continue
             issues.extend(filename + " " + error for error in inspect_shots(
                 scene, other, brief.get("stage") != "script"))
+        # A generic template or a camera title alone cannot stand in for the
+        # actual shoulder follow, the opponent's choice or the impact design.
+        if brief["stage"] != "script" and scene.get("constraints", {}).get("act"):
+            available = {k for s in scene["shots"] for k in s.get("direction", {}).get("methods", [])}
+            required = available.intersection({"hui-3588", "film-6066", "TD", "impact/frames-24"})
+            uses = review.get("uses")
+            covered = {u.get("id") for u in uses if isinstance(u, dict) and isinstance(u.get("id"), str)} if isinstance(uses, list) else set()
+            for key in sorted(required - covered):
+                issues.append("缺少该场战斗的具体取舍及正文证据 " + key)
         if any(x["camera_ids"] for x in scene["shots"]):
             ids = {key for shot in scene["shots"] for key in shot["camera_ids"]}
             uses = review.get("uses", [])

@@ -95,7 +95,7 @@ def build(brief, spec, selection, routes=()):
         if (timed and re.search("文戏|对话|对白|交谈|答话|低声|登场|亮相|展示|转场|空镜|沉默", body)
                 and not re.search(SIGNALS["fight"] + "|砸|重击|劈|刺|挥刀|挥剑|出手|冲撞|反手|击中|命中", re.sub(NEGATED, "", body))):
             camera = neutral_camera(body, routes, locked, continuous)
-            shots.append(dict(span=span, camera=camera, camera_ids=[], actions=[], contacts=[]))
+            shots.append(dict(span=span, camera=camera, camera_ids=[], actions=[], contacts=[], neutral=True))
             continue
         follow = [] if locked else methods(gallery, FOLLOW)
         recoil = [] if locked else methods(gallery, "机位被动|打击反馈")
@@ -147,9 +147,11 @@ def build(brief, spec, selection, routes=()):
             actions.append("进攻")
         shots.append(dict(span=span, camera=cam, camera_ids=ids_for_camera,
                           actions=actions, contacts=hits))
-    if timed and fx:
+    if fx:
         fx["beats"] = [x for s in shots for x in s["contacts"]]
-    return dict(shots=shots, fixed=locked, continuous=continuous)
+    from combat_direction import direct
+    scene = dict(shots=shots, fixed=locked, continuous=continuous)
+    return direct(brief, scene, fx, gallery, routes)
 
 
 def inspect_shots(scene, body, camera=True):
@@ -159,11 +161,13 @@ def inspect_shots(scene, body, camera=True):
     timed = specs[0]["span"] is not None
     if timed and [s["span"] for s in specs] != [span for span, _ in chunks]:
         return ["正文与既定剧本的时间段不一致"]
+    from combat_direction import inspect_blocking
+    problems = inspect_blocking(scene, chunks, body, camera)
     if not chunks:
         if not camera or not (scene["fixed"] or scene["continuous"]):
-            return []
+            return problems
         chunks = [(None, body)]
-    errors, paths = [], []
+    errors, paths = problems, []
     action_terms = {key: check for key, _, check in ACTIONS}
     action_terms["进攻"] = r"手|刀|剑|拳|射|扣|踢|劈|斩|刺|锤|击|挥|发|砸"
     for i, (_, content) in enumerate(chunks):
@@ -179,7 +183,9 @@ def inspect_shots(scene, body, camera=True):
                 errors.append(tag + "缺运镜行")
             if scene["fixed"] and re.search(r"甩镜|镜头(?:快速|缓慢)?(?:推进|横移|拉远|后撤|环绕)|环绕拍|机位后挫|推镜|拉镜|跟拍|震镜", words):
                 errors.append(tag + "违反固定机位")
-            if scene["continuous"] and re.search(r"硬切|切至|切回|换机位|切镜", words):
+            # "变线切回街心" describes a fighter's path, not an edit.
+            edit_words = re.sub(r"(?:变线|侧身|斜向|抢步|交叉步|横移|变向|加速|冲刺|扭身)切(?:回|至|到)(?!画面|镜头|特写|近景|全景|侧拍)", "", words)
+            if scene["continuous"] and re.search(r"硬切|切至|切回|换机位|切镜", edit_words):
                 errors.append(tag + "连续视点被切断")
             if not scene["continuous"] and not re.search(CAMERA, words):
                 errors.append(tag + "缺可辨认的机位或运动")

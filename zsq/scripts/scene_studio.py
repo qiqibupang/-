@@ -31,7 +31,8 @@ def template(plan):
     for shot in scene["shots"]:
         require(shot["span"], "先在 context 定下分段剧本，再运行 plan")
         data["shots"].append(dict(span=shot["span"], focus=shot["camera"]["priority"],
-                                  required=shot["actions"], internal=dict.fromkeys(FIELDS, ""),
+                                  required=shot["actions"], direction=shot.get("direction", {}),
+                                  internal=dict.fromkeys(FIELDS, ""),
                                   reason="", prose=""))
     return data
 

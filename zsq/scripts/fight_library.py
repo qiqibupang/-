@@ -299,9 +299,19 @@ def choose(rows, text, routes, texts=None):
     def method(doc, cue):
         take('method', cue, pool=[r for r in rows if r['doc'] == doc and re.search(cue, r['title'])])
 
+    def include(*keys):
+        wanted = set(keys)
+        for row in rows:
+            if row["id"] in wanted:
+                items[row["id"]] = row
+
     def impact():
         if not fx or re.search(OFF, text, re.I):
             return
+        from impact_design import contacts
+        from impact_score import image
+        titles = {image(b["cue"], b["family"]) for b in contacts(query)}
+        include(*(r["id"] for r in rows if r["group"] == "impact" and r["title"] in titles))
         # Select by contact surface before expanding by weapon. Never drop a
         # blunt handle hit just because its visual reference is filed under clubs.
         preferred = []
@@ -328,7 +338,7 @@ def choose(rows, text, routes, texts=None):
         for doc, cue in [('frames','五级强度'), ('weapon-map','主族与取材'),
                          ('style-color','适配矩阵|元素主色|画风与修饰')]:
             method('impact/'+doc, cue)
-        if hit('闪|漫画|日漫'):
+        if hit('闪|漫画|日漫|冲击帧|命中帧'):
             method('anime/flash-family', '配合|组合用法')
 
     if 'impact_only' in routes:
@@ -337,6 +347,13 @@ def choose(rows, text, routes, texts=None):
     for row in common:
         items[row["id"]] = row
 
+    from combat_direction import ACT, KITE
+    if "creative" in routes:
+        include("film-6066")
+        if not fixed and re.search(ACT, query, re.I):
+            include("hui-3588")
+        if hit(KITE + "|对攻|追击|格挡|破锁|攻防|逼近|追兵|反击|交锋"):
+            include("TD")
     for kind, _ in weapons:
         if not kind:
             continue

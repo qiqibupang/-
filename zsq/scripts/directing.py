@@ -143,6 +143,11 @@ def compose(brief, routes, text, sources=None):
         spec["load"] = load
     if "creative" in routes or mode == "impact_only":
         spec["impact"] = design(text, routes)
+    if mode == "impact_only" and spec.get("impact"):
+        from impact_score import arrange
+        fx = spec["impact"]
+        arrange(fx, [{"span": None, "contacts": fx["beats"]}], (sources or {}).get("items", []),
+                bool(re.search(FIXED, positive(text))))
     if "creative" in routes:
         from scene_direction import build
         scene = build(brief, spec, sources or {}, routes)
