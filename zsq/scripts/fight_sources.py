@@ -17,6 +17,41 @@ def move_sections(v, base, arrays, add):
             add('move', 'M'+str(i+1), 'film', i, end, v[i].split('起手式')[0])
 
 
+def film_methods(lines, add, shared_only=False):
+    """Index v12.13 by heading so Word and the Markdown chapters share the same IDs."""
+    headings = [
+        ("relations", "3.3.2 角色间情绪关系映射", "3.3.3 言行一致性"),
+        ("gaze", "7.10 视线匹配", "7.11 角色动线"),
+        ("blocking", "7.11 角色动线", "7.12 跨镜头"),
+        ("continuity", "7.12 跨镜头", "模块八：声音设计"),
+        ("comfort", "维度2：运镜舒适度", "维度3：节奏感知"),
+    ]
+    if not shared_only:
+        headings.extend([
+            ("camera-rule", "铁律7【运镜按剧情推理", "铁律8【"),
+            ("recoil", "三、机位被动力驱动", "四、空间穿越式运镜"),
+            ("act", "6.2.5 ACT战斗跟随运镜", "6.3 速度档位"),
+        ])
+
+    def locate(prefix, start=0):
+        for i in range(start, len(lines)):
+            if lines[i].startswith(prefix):
+                return i
+        raise ValueError("v12.13 缺少章节 " + prefix)
+
+    for key, heading, following in headings:
+        i = locate(heading)
+        end = locate(following, i + 1)
+        add("method", "film-" + key, "film", i, end, lines[i])
+    if not shared_only:
+        first = locate("0.6 六套剪辑节奏公式") + 5
+        stop = locate("0.7 情绪六维", first)
+        if stop - first != 6 * 4:
+            raise ValueError("v12.13 剪辑节奏表结构变化")
+        for i in range(first, stop, 4):
+            add("rhythm", "R" + str(i+1), "film", i, i+4, lines[i])
+
+
 def film_sections(v, add):
     def at(prefix, start=0):
         for i in range(start, len(v)):
@@ -111,7 +146,3 @@ def markdown_sections(texts, add):
                 body = ''.join(lines[i+1:end]).strip()
                 if body and not re.search('已废弃|已作废', title):
                     add('method', doc+'-'+str(i+1), doc, i, end, title)
-        if doc == 'hui':
-            for i, x in enumerate(lines):
-                if x.startswith('| ') and x.split('|')[1].strip() in ('呼吸式','心跳式','海浪式','子弹时间','脉冲式','静默锤击'):
-                    add('rhythm', 'R'+str(i+1), doc, i, i+1, x.split('|')[1].strip())

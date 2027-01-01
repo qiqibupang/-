@@ -36,14 +36,14 @@ class SceneTests(unittest.TestCase):
         self.plan = workflow.plan(self.brief)
         self.scene = self.plan["director"]["scene_plan"]
 
-    def test_source_changes_a_camera_not_the_outcome(self):
+    def test_private_index_does_not_change_camera_or_outcome(self):
         library.HOME.mkdir()
-        rows = [dict(id="test", title="机位被动", group="method", doc="hui", text="接触后反震")]
+        rows = [dict(id="test", title="机位被动", group="method", doc="film", text="接触后反震")]
         (library.HOME/"index.json").write_text(json.dumps(dict(version=2, rows=rows)), encoding="utf8")
         other = workflow.plan(self.brief)["director"]["scene_plan"]
-        self.assertEqual(other["shots"][1]["camera_ids"], ["test"])
-        self.assertNotEqual(other["shots"][1]["camera"]["movement"], self.scene["shots"][1]["camera"]["movement"])
-        self.assertEqual(other["shots"][1]["actions"], self.scene["shots"][1]["actions"])
+        self.assertEqual(other, self.scene)
+        self.assertNotIn("test", other["shots"][1]["camera_ids"])
+        self.assertIn("film-recoil", other["shots"][1]["camera_ids"])
 
     def test_distinct_tempos(self):
         shots = self.scene["shots"]
@@ -87,7 +87,7 @@ class SceneTests(unittest.TestCase):
         self.assertTrue(all("固定机位" in s["camera"]["movement"] for s in scene["shots"]))
 
     def test_no_misrepresentation_without_originals(self):
-        self.assertEqual(self.plan["creative"]["state"], "local-guides")
+        self.assertEqual(self.plan["creative"]["state"], "indexed")
         self.assertIn("director", self.plan)
 
     def test_retired_modes_never_bypass_fusion(self):

@@ -44,8 +44,8 @@ class Release(unittest.TestCase):
     def test_shots_not_summary(self):
         for old, new, reason in [
             ("火剑反刺","长剑反刺","电影"), ("暗刀横扫","长刀横扫","电影"),
-            ("右肩后跟拍甲","左肩后跟拍甲","会风"), ("甲折腰","换肩，甲折腰","会风"),
-            ("甲折腰","切到反打，甲折腰","会风"), ("甲折腰让过，火剑反刺，乙拨开","暗刀下劈、暗刀横斩、暗刀反撩","日漫")]:
+            ("右肩后跟拍甲","左肩后跟拍甲","运镜"), ("甲折腰","换肩，甲折腰","运镜"),
+            ("甲折腰","切到反打，甲折腰","运镜"), ("甲折腰让过，火剑反刺，乙拨开","暗刀下劈、暗刀横斩、暗刀反撩","日漫")]:
             with self.subTest(old=old,new=new):
                 body = TAKE.replace(old,new)+"\n全局说明 火焰沿剑，右肩后跟拍甲，甲格挡。"
                 self.assertIn(reason, str(inspect(self.spec, body)))

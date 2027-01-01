@@ -111,7 +111,7 @@ def inspect(brief, plan, record, folder):
         # actual shoulder follow, the opponent's choice or the impact design.
         if brief["stage"] != "script" and scene.get("constraints", {}).get("act"):
             available = {k for s in scene["shots"] for k in s.get("direction", {}).get("methods", [])}
-            required = available.intersection({"hui-3588", "film-6066", "TD", "impact/frames-24"})
+            required = available.intersection({"film-act", "film-6066", "TD", "impact/frames-24"})
             uses = review.get("uses")
             covered = {u.get("id") for u in uses if isinstance(u, dict) and isinstance(u.get("id"), str)} if isinstance(uses, list) else set()
             for key in sorted(required - covered):

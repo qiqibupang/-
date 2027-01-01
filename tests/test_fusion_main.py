@@ -27,6 +27,7 @@ class FusionRoutes(unittest.TestCase):
         for request in ["只换人，两人高速互砍", "不改原动作，只换人物", "两人互砍，只加冲击帧"]:
             self.assertNotIn("creative", self.routes(request))
         self.assertIn("impact_only", self.routes("两人互砍，只加冲击帧"))
+        self.assertIn("impact_only", self.routes("只加强两人互砍的冲击帧"))
         self.assertNotIn("vfx", self.routes("高速互砍，不使用特效"))
         self.assertNotIn("creative", self.routes("剑客斩击", "review"))
         for request in ["角色展示，不要斩击", "不安排两人高速互砍", "静态剑客四视图", "只展示剑，不拼刀"]:

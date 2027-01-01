@@ -30,6 +30,8 @@ def template(plan):
     data = dict(brief=plan["brief_sha256"], intro="", outro="", shots=[])
     if plan.get("combat"):
         data["combat"] = plan["combat"]
+    if plan.get("casting"):
+        data["cast_plan"] = plan["director"]["cast_plan"]
     if "game_camera" in scene:
         data["game_camera"] = scene["game_camera"]
     for shot in scene["shots"]:
@@ -72,6 +74,10 @@ def render(plan, data):
     text = "\n\n".join(x for x in output if x) + "\n"
     issues = inspect_shots(scene, text)
     require(not issues, " / ".join(issues))
+    if plan.get("casting"):
+        from film_rules import inspect_cast
+        issues = inspect_cast(plan["casting"], text)
+        require(not issues, " / ".join(issues))
     if plan.get("combat"):
         from combat_release import inspect
         issues = inspect(plan["combat"], text)

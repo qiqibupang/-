@@ -49,8 +49,9 @@ class SharedDirectorTests(unittest.TestCase):
                     self.assertNotIn("impact", spec)
                     self.assertEqual(spec["sources"]["library"], library.DIRECTOR_SHA256)
                     items = spec["sources"]["items"]
-                    self.assertEqual({x["doc"] for x in items}, {"film", "hui"})
-                    self.assertEqual({x["group"] for x in items}, {"method"})
+                    self.assertEqual({x["doc"] for x in items}, {"film"})
+                    self.assertEqual({x["group"] for x in items}, {"method","rule","section"})
+                    self.assertEqual({x["id"] for x in items if x["group"]=="rule"}, {"rule-15"})
                     self.assertIn(source, [x["id"] for x in items])
 
     def test_new_scope_overrides_old_action(self):
@@ -124,6 +125,6 @@ class SharedDirectorTests(unittest.TestCase):
     def test_private_library_unavailable_still_provides_blocking(self):
         with patch.object(library, "HOME", self.root/"missing"):
             spec = self.plan("人物登场后匹配剪辑转场")["director"]
-            self.assertEqual(spec["sources"]["state"], "local-guides")
+            self.assertEqual(spec["sources"]["state"], "indexed")
             self.assertEqual(len(spec["staging"]["handoff"]), 2)
             self.assertNotIn("impact", spec)

@@ -30,13 +30,13 @@ class BundledLibraryTests(unittest.TestCase):
         files = [p for p in library.BUNDLE.rglob('*') if p.is_file()]
         self.assertFalse(any(p.name == 'SKILL.md' or p.suffix in {'.zip', '.docx'} for p in files))
         db = library.data()
-        self.assertEqual(len(db['texts']), 22)
+        self.assertEqual(len(db['texts']), 21)
         self.assertEqual(len(db['texts']['film']), 6788)
-        self.assertEqual(len(db['rows']), 1725)
+        self.assertEqual(len(db['rows']), 1917)
         self.assertEqual(db['stats']['impact'], 907)
         rows = {row['id']: row for row in db['rows']}
         for key, word in [('M5007', '裂地'), ('X5564', '黑金雷龙'), ('F1-30', '上挑'),
-                          ('TD', '打斗动作设计'), ('hui-1865', '机位被动')]:
+                          ('TD', '打斗动作设计'), ('film-recoil', '机位被动')]:
             self.assertIn(word, rows[key]['title'])
         self.assertFalse(library.HOME.exists())
 
@@ -56,20 +56,20 @@ class BundledLibraryTests(unittest.TestCase):
             self.assertEqual(library.bundle_digest(library.BUNDLE/name), db["sources"][key])
         self.assertFalse(library.HOME.exists())
 
-    def test_private_index_keeps_priority(self):
+    def test_bundled_always_takes_priority(self):
         library.HOME.mkdir()
         index = library.HOME / 'index.json'
         index.write_text(json.dumps(dict(version=2, rows=[])), encoding='utf8')
-        self.assertEqual(library.select('长枪', [])['library'], library.fingerprint(index))
+        self.assertEqual(library.select('长枪', [])['library'], library.BUNDLE_SHA256)
         self.assertEqual(library.bundled_data()['archive'], 'bundled')
         with patch.object(library, 'HOME', self.root / 'other'):
-            self.assertEqual(library.select('长枪', [])['state'], 'local-guides')
+            self.assertEqual(library.select('长枪', [])['state'], 'indexed')
 
     def test_line_endings_and_missing_file(self):
         dest = self.root / 'library'
         shutil.copytree(library.BUNDLE, dest)
-        hui = dest / 'hui.md'
-        hui.write_bytes(hui.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+        chapter = dest / 'film/07-continuity.md'
+        chapter.write_bytes(chapter.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
         with patch.object(library, 'BUNDLE', dest):
             self.assertEqual(library.data()['archive'], 'bundled')
             (dest / 'film/04-combat.md').unlink()
@@ -83,7 +83,7 @@ class BundledLibraryTests(unittest.TestCase):
         shutil.copytree(library.BUNDLE, dest)
         with patch.object(library, "BUNDLE", dest):
             (dest / "film/16-extra.md").write_text("本地心得", encoding="utf8")
-            self.assertEqual(len(library.data()["rows"]), 1725)
+            self.assertEqual(len(library.data()["rows"]), 1917)
             (dest / "film/04-combat.md").write_text("变更原文", encoding="utf8")
             with self.assertRaisesRegex(ValueError, "内置知识库"):
                 library.data()
@@ -102,3 +102,20 @@ class BundledLibraryTests(unittest.TestCase):
         self.assertNotIn("轻触后不重置", str(p["director"]["scene_plan"]))
         sample.write_bytes(b"\xff")
         self.assertNotIn("personal_notes", workflow.plan(brief)["creative"])
+
+    def test_no_private_fallback_or_version_mix(self):
+        library.HOME.mkdir()
+        fake = library.HOME / "index.json"
+        fake.write_text("not json", encoding="utf8")
+        self.assertEqual(library.data()["archive"], "bundled")
+        db = library.data()
+        self.assertEqual(set(db["sources"]), {"film","anime","impact"})
+        self.assertEqual({r["doc"] for r in db["rows"] if r["group"]=="rhythm"}, {"film"})
+        self.assertIn("取消默认3A", next(r["text"] for r in db["rows"] if r["id"]=="film-camera-rule"))
+        self.assertEqual(library.director_data()["texts"].keys(), {"film"})
+        self.assertFalse((library.BUNDLE/"hui.md").exists())
+        with patch.object(library, "BUNDLE", self.root/"absent"):
+            self.assertEqual(library.select("第三人称", ["creative"])["items"], [])
+            self.assertEqual(library.select("表演", ["direction"])["state"], "local-guides")
+            with patch.object(library, "personal_notes", side_effect=AssertionError):
+                self.assertEqual(workflow.plan(self.brief)["creative"]["state"], "local-guides")

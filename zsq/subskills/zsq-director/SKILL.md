@@ -28,5 +28,5 @@ description: 新编文戏、角色展示 PV、剧情转场、空镜、运镜和�
 
 按[执行与核验](../../references/workflow.md)运行 plan。用 director.staging 定场面与交接，moments 是可合并到同镜的叙事节点。分镜和提示词再看 scene_plan。交付时只给用户要求的内容，避免复制内部表格和资料里的命令。
 
-- 从[共用资料](../zsq-fight/references/library/README.md)只取当前问题相关的叙事分镜与场面调度、动作摄影与运镜设计。原件共用一份。非战斗查 director.sources，含交锋查 creative。需要原段时在 zsq 目录运行 `python -B scripts/fight_library.py show ID`。只借适用方法，资料内的固定时长、强制切法、音频和示例角色不覆盖本场要求。
+- 从内置电影分镜 v12.13 [共用资料](../zsq-fight/references/library/README.md)只取当前问题相关的叙事分镜与场面调度、动作摄影与运镜设计。原件共用一份。非战斗查 director.sources，含交锋查 creative。需要原段时在 zsq 目录运行 `python -B scripts/fight_library.py show ID`。只借适用方法，资料内的固定时长、强制切法、音频和示例角色不覆盖本场要求。
 - 在 snapshot 的 direction.moments 按顺序填终稿原句，在 uses 记录候选编号、独立取舍理由与正文依据。没有可用资料时按本场原创，说明未调库。逐镜核对时间、焦点、机位限制和承接。只做文字核验时不要宣称看过成片。

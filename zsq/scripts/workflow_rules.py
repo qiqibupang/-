@@ -155,6 +155,8 @@ def expand(brief):
         raise ValueError("创作项仅用于剧本、分镜和提示词")
     fixed = re.search(r"(?:只|仅)(?:改|换|调|调整|修|替换|修改|优化)(?:一下|了)?(?:角色|人|角|衣|光|背景|场景|特效|镜头|机位|发型|颜色|运镜|音效|字幕|配乐|原设|脸|主角)|原位换角|动作(?:完全)?不变|保留原动作|不(?:动|改)(?:原有|原)?(?:动作|编排)|照稿执行|只改这个|就改这个", request)
     add_hit = re.search(r"(?:只|仅|给这段|原文|原稿)[^。；\n]{0,22}(?:加|补|改|优化|强化|调整|设计)(?:一下|上)?(?:水墨|局部|单色|黑白)?(?:冲击帧|闪帧|命中帧)", request)
+    if not add_hit:
+        add_hit = re.search(r"(?:只|仅)(?:加强|强化|优化|调整)(?:一下)?[^，。；、\n]{1,18}的(?:冲击帧|闪帧|命中帧)", request)
     hit = re.search(FRAME, request, re.I)
     no_hit = re.search(OFF, request, re.I)
     local_hit = add_hit or (fixed and re.search(r"(?:加|补|调|改|优化|强化|设计).{0,5}(?:冲击帧|命中帧|闪帧|黑白闪)",request))
@@ -179,6 +181,12 @@ def expand(brief):
                 current_only = True
 
         hits = {name for name, pattern in SIGNALS.items() if re.search(pattern, routed, re.I)}
+        from film_rules import scope
+        casting = scope(text) if not (fixed or effect_edit or current_only or stage == "design") else ""
+        if casting and not re.search("静态|海报|四视图|设定图|只换人|仅换人",request):
+            hits.update({"fight","ability","finisher"})
+            if casting != "single":
+                hits.add("multi")
         if current_only:
             hits.update(name for name in ("role", "vertical", "art") if re.search(SIGNALS[name], text, re.I))
         if stage in {"prompt", "board", "review"}:

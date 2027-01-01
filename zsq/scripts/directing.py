@@ -4,7 +4,7 @@ import re
 from director_core import narrative, staging, neutral_plan, FIXED, continuous_view, positive
 from workflow_rules import SINGLE, PROJECTILE
 
-from impact_design import design, CLASH, POWER
+from impact_design import design
 
 
 def shape(text, routes):
@@ -16,14 +16,16 @@ def shape(text, routes):
         return "impact_only", [], "沿用原动作和切点，仅在原接点设计视觉强调，回彩接回原来的运动方向。"
     if "creative" not in routes:
         return narrative(text, routes)
-    if (has(POWER) and has(CLASH)) or has("各自.{0,8}大招|双人.{0,6}(?:放大|施法)|对轰|对波|双招相撞|法术对撞|双向对冲"):
+    from film_rules import scope
+    casting = scope(text)
+    if casting in ("dual", "joint"):
         if has("同时(?:放|出|施|起)|同步(?:放|出|施|起)|同拍"):
-            start = [("pair", "同拍起势，将两种力量分居清楚的扇区，依靠轮廓和发射位置区分")]
+            start = [("pair", "先以退步或反力分开。按指定时间同步起势，独立机位分别交代每一方施法、蓄力、完整成型，避免同画面互吞")]
         else:
-            start = [("first", "一方先获得施展距离，保持对手的移动压力并交代第一种力量的形和去向"),
-                     ("second", "另一方以不同动作形成第二种力量，延续前一方的来向")]
+            start = [("first", "先借交锋反力拉开距离，地面或衣物给出反馈。第一方单独起手、蓄力，全景交代完整成型"),
+                     ("second", "再单独交代另一方在远端起手、蓄力和完整成型，保留第一招与地标的关系")]
         return "duel_cast", start + [
-            ("contact", "让两条轨迹在同一空间交会，交代接点如何偏移或受阻"),
+            ("contact", "两招各自成型后才用开阔全景交代中场交会，保持两种轮廓可辨，合击则指向共同目标"),
             ("result", "交点变化传给身体或场地，指定悬念结尾就停在危险将至的征兆"),
         ], "分清谁先看懂对方的破绽。两侧视点交还共同地标，沿景深交代接点和反作用。"
     if "command" in routes:
@@ -105,6 +107,26 @@ def compose(brief, routes, text, sources=None):
     mode, moments, scene = shape(clean, routes)
     spec = {"mode": mode, "scene": scene, "moments": [{"key": k, "task": v} for k,v in moments],
             "craft": craft(clean, routes, mode, text)}
+    from film_rules import constraints
+    cast = constraints(text, routes, brief["stage"])
+    if cast and "creative" in routes:
+        if cast["no_contact"] and mode == "duel_cast":
+            spec["moments"] = [m for m in spec["moments"] if m["key"] not in {"contact","result"}]
+            spec["scene"] = "按指定终点停在两边约定的动作，保留双方在画内的位置，不续写交会或胜负。"
+        if cast["stop_charge"]:
+            spec["moments"] = [dict(key="charge",task="拉开距离后交代蓄力，停在用户指定的时刻")]
+
+        spec["cast_plan"] = ["先用位移与现场反馈建立远距，开阔处起手、蓄力，全景看清成型"]
+        if cast["stop_charge"]:
+            spec["cast_plan"] = ["交代远距站位、身体起势与蓄力过程，在指定时刻停止，不追加成型或碰撞"]
+        elif cast["mode"] != "single":
+            spec["cast_plan"].append("先后独立交代两套招式各自起手、蓄力、成型，保持色彩和轮廓独立")
+            if cast["continuous"]:
+                spec["cast_plan"].append("遵守约定机位，靠先后动作、分区和焦点交接，不强加切镜")
+            if cast["sync"]:
+                spec["cast_plan"].append("按用户指定时间同步起势，分别展示两套完整过程，不用同框挤压")
+            if not cast["no_contact"]:
+                spec["cast_plan"].append("两招都成型后才全景交代中场对碰或共同目标，特写不超过0.8秒")
     if "direction" in routes:
         spec["staging"] = staging(routes, scene)
         if "creative" not in routes and brief["stage"] != "script":

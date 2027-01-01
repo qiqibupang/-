@@ -47,7 +47,7 @@ def recall(words, project=None):
                 continue
             score = sum(term in line.casefold() for term in terms)
             if score:
-                hits[line] = score
+                hits.setdefault(line, (source == PITFALLS, score))
     return sorted(hits, key=hits.get, reverse=True)[:3]
 
 

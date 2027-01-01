@@ -117,7 +117,7 @@ def neutral_plan(brief, text, routes):
     return dict(shots=shots, fixed=locked, continuous=continuous)
 
 
-# Resolve headings in the selected archive. Never copy or re-index the four originals.
+# Resolve headings in the selected archive. Use the selected film edition for staging and camera direction.
 SECTIONS = {
     "acting": ("内心→外显速查", 9, "内心与可见表演"),
     "identity": ("5.1 资产卡", 2, "角色辨识与造型锚点"),
@@ -141,7 +141,7 @@ def section(lines, name):
 
 
 def director_methods(rows, texts, routes, text):
-    """Small, purpose-specific selection from the same film and camera sources."""
+    """Small, purpose-specific selection from the v12.13 film chapters."""
     wanted = []
     if "performance" in routes:
         wanted.append(("acting", "情绪关系映射"))
@@ -163,7 +163,7 @@ def director_methods(rows, texts, routes, text):
         entry = section(texts.get("film", []), name)
         if entry:
             items[entry["id"]] = entry
-        row = next((x for x in rows if x.get("doc") == "hui" and
+        row = next((x for x in rows if x.get("doc") == "film" and
                     x.get("group") == "method" and cue in x["title"]), None)
         if row:
             items[row["id"]] = row

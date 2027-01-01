@@ -68,6 +68,14 @@ class TestShotTools(unittest.TestCase):
             p.write_text('- [视频] 样本 → 待验证\n- [视频] 样本 → 已验证', encoding='utf-8')
             self.assertEqual(tool.recall(['样本'], p), ['- [视频] 样本 → 已验证'])
 
+    def test_builtin_precedes_more_keyword_matches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "project.md"
+            p.write_text("- [视频] 僵硬 私人条目 额外命中 → 说明",encoding="utf8")
+            hits = tool.recall(["僵硬","私人条目","额外命中"],p)
+            self.assertNotIn("私人条目",hits[0])
+            self.assertIn("僵硬",hits[0])
+
     def test_example_cli(self):
         guide = ROOT / 'subskills/zsq-ai-production/references/shot-workflow.md'
         data = re.search(r'```json\n(.*?)\n```', guide.read_text(encoding='utf-8'), re.S)[1]

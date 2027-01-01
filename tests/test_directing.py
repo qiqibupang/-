@@ -18,6 +18,9 @@ class DirectorTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.dir = Path(folder.name)
         private = patch.object(library, "HOME", self.dir / "uninstalled")
+        missing = patch.object(library, "BUNDLE", self.dir / "no-bundle")
+        missing.start()
+        self.addCleanup(missing.stop)
         private.start()
         self.addCleanup(private.stop)
 
@@ -39,7 +42,13 @@ class DirectorTests(unittest.TestCase):
         return self.direction
 
     def errors(self):
-        return "\n".join(gate.verify(self.brief, self.record, self.dir))
+        issues = gate.verify(self.brief, self.record, self.dir)
+        # This fixture explicitly removes the embedded library. Its missing-library diagnostic
+        # must be present, independently of the narrative checks under test.
+        if self.record.get("creative", self.record.get("director",{}).get("sources",{})).get("state") == "local-guides":
+            self.assertTrue(any("内置知识库校验失败" in e for e in issues))
+            issues = [e for e in issues if "内置知识库校验失败" not in e]
+        return "\n".join(issues)
 
     def test_subtext_without_dialogue_or_private_sources(self):
         d = self.draft("只写无对白剧情，假装不认识同伴，最后才让观众明白",
@@ -97,7 +106,7 @@ class DirectorTests(unittest.TestCase):
 
     def test_magic_staging_and_distinct_order(self):
         d = self.draft("两人各自放大招，剑阵和法相对轰",
-                       "剑阵错层合拢，法相撑开两臂。两股力量相抵，地面裂开。")
+                       "双方蹬碎石阶，借反力拉开距离。甲起手蓄力，剑阵错层合拢成型。乙结印聚气，法相撑开两臂凝实。两股力量相抵，地面裂开。")
         self.assertEqual(self.record["director"]["mode"], "duel_cast")
         d["moments"].update(first="剑阵错层", second="法相撑开", contact="力量相抵", result="地面裂开")
         self.assertFalse(self.errors())
@@ -153,7 +162,7 @@ class DirectorTests(unittest.TestCase):
         self.assertNotIn("variation", p["routes"])
         self.assertEqual(p["director"]["mode"], "single")
 
-    def test_optional_archive_changes_evidence_not_the_dramatic_choice(self):
+    def test_private_cannot_replace_missing_builtin(self):
         query = "弓手射一箭，穿盾，重击命中"
         plain = self.plan(query)
         row = dict(group="impact", id="x", title="箭尖穿盾", doc="fixture", line=1, text="箭尖穿盾")
@@ -163,8 +172,7 @@ class DirectorTests(unittest.TestCase):
         d = self.draft(query, "弓弦骤松，箭越旗边，盾牌穿孔。")
         self.assertEqual(plain["director"], self.record["director"])
         d["moments"].update(release="弓弦骤松", path="箭越旗边", result="盾牌穿孔")
-        self.assertIn("未说明", self.errors())
-        d["uses"] = [dict(id="x",quote="盾牌穿孔",reason="用盾面透光的缺口表示箭锋方向")]
+        self.assertEqual(self.record["creative"]["state"], "local-guides")
         self.assertFalse(self.errors())
-        (library.HOME/"index.json").write_text(json.dumps(dict(version=2, rows=[])),encoding="utf8")
-        self.assertIn("creative", self.errors())
+        d["uses"] = [dict(id="x",quote="盾牌穿孔",reason="用盾面透光的缺口表示箭锋方向")]
+        self.assertIn("取舍引用不在计划内", self.errors())

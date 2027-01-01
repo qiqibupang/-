@@ -29,7 +29,7 @@ class WorkflowTests(unittest.TestCase):
         self.brief = dict(stage="board", request="完善武将出场分镜和提示词，悬浮挥手后持续对地面打击",
                           context="竖屏，长枪，角色原设，群战，暗黑风暴大招",
                           seconds=12, files=["分镜.md", "正向.txt"], timelines=["分镜.md", "正向.txt"])
-        self.body = ("| 0–3.2 秒 | 仰拍跟升，双脚蹬地后升空 |\n| 3.2–5.3 秒 | 远景拉开，风暴展开 |\n"
+        self.body = ("| 0–3.2 秒 | 蹬碎地面后撤拉开距离，仰拍跟升，双脚蹬地后升空，抬手蓄力 |\n| 3.2–5.3 秒 | 远景拉开，风暴展开成型 |\n"
                      "| 5.3–6.4 秒 | 手部特写，左手下令 |\n| 6.4–12 秒 | 俯拍，雷击盾阵，旗杆落下 |\n")
         for name in self.brief["files"]:
             self.write(name, self.body)
@@ -42,9 +42,10 @@ class WorkflowTests(unittest.TestCase):
         # Synthetic evidence tests structure, never judges creative quality.
         self.record["direction"] = dict(file="正向.txt", fallback="把手势、落雷和倒旗安排在相继三拍",
                                         moments=dict(cue="左手下令", response="雷击盾阵", result="旗杆落下"))
+        self.record["direction"]["uses"] = [dict(id=r["id"], reason="按所选条目核对实际动作"+r["id"],quote="雷击盾阵") for r in self.record["creative"]["items"]]
         for key, item in self.record["checks"].items():
             quote = "左手下令" if key == "motion" else "双脚蹬地后升空"
-            item.update(status="pass", file="分镜.md", quote=quote, result="离线测试结论 " + key)
+            item.update(status="pass", file="正向.txt" if key.startswith("rule-") else "分镜.md", quote=quote, result="离线测试结论 " + key)
 
     def errors(self):
         return "\n".join(gate.verify(self.brief, self.record, self.dir))
@@ -149,7 +150,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_all_evidence_same(self):
         self.complete()
-        self.record["checks"]["motion"]["quote"] = "双脚蹬地后升空"
+        for row in self.record["checks"].values():
+            row.update(file="正向.txt",quote="双脚蹬地后升空")
         self.assertIn("同一处", self.errors())
 
     def test_restore_never_approves_missing_work(self):

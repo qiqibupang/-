@@ -79,10 +79,10 @@ class Fusion(unittest.TestCase):
 
     def test_direct_methods_reach_studio(self):
         ids = {x["id"] for x in self.plan["creative"]["items"]}
-        self.assertTrue({"hui-3588", "film-6066", "TD", "F4-27", "F1-42"} <= ids)
+        self.assertTrue({"film-act", "film-6066", "TD", "F4-27", "F1-42"} <= ids)
         guidance = template(self.plan)["shots"]
         self.assertEqual(len({x["direction"]["exchange"] for x in guidance}), 4)
-        self.assertTrue(all("hui-3588" in s["camera_ids"] for s in self.scene["shots"]))
+        self.assertTrue(all("film-act" in s["camera_ids"] for s in self.scene["shots"]))
         self.assertIn("回弹", guidance[0]["direction"]["camera"]["timing"])
         self.assertNotEqual(guidance[0]["direction"]["staging"], guidance[-1]["direction"]["staging"])
         self.assertEqual([x["frame"]["hold"] for x in self.fx["accents"]], [2, 3, 6, 8])
@@ -138,7 +138,7 @@ class Fusion(unittest.TestCase):
             review["impacts"] = copy.deepcopy(MARKS)
             sources = [
                 ("film-6066", "重箭撞凹胸甲", "把形变先于支撑脚倒滑写入同一动作"),
-                ("hui-3588", "右后跟着腰胯后退", "跟住弓手的退势并在接触点回稳"),
+                ("film-act", "右后跟着腰胯后退", "跟住弓手的退势并在接触点回稳"),
                 ("TD", "追兵用力撬开锁链", "借锁链改变追兵的下一步选择"),
                 ("F4-27", "半屏金链向心收紧成白扣", "让最后一枚锁扣说明腰部失去自由"),
                 ("impact/frames-24", "卡肉8帧", "把最长的压停放在支点失效时"),
@@ -151,7 +151,7 @@ class Fusion(unittest.TestCase):
                 review["impacts"] = bad
                 self.assertTrue(workflow.verify(BRIEF,rec,folder))
             review["impacts"] = MARKS
-            review["uses"] = [x for x in review["uses"] if x["id"]!="hui-3588"]
+            review["uses"] = [x for x in review["uses"] if x["id"]!="film-act"]
             self.assertTrue(workflow.verify(BRIEF,rec,folder))
 
     def test_all_seven_families_reach_the_contact(self):
@@ -167,9 +167,9 @@ class Fusion(unittest.TestCase):
     def test_direct_act_retrieval_and_unrelated_camera(self):
         db = lib.bundled_data()
         keys = lambda q: {x["id"] for x in lib.choose(db["rows"],q,["fight","creative"],db["texts"])}
-        self.assertIn("hui-3588", keys("ACT战斗跟随运镜，第三人称玩家视角"))
-        self.assertNotIn("hui-3588", keys("固定机位，第三人称决斗"))
-        self.assertNotIn("hui-3588", keys("侧面远景弓手对决"))
+        self.assertIn("film-act", keys("ACT战斗跟随运镜，第三人称玩家视角"))
+        self.assertNotIn("film-act", keys("固定机位，第三人称决斗"))
+        self.assertNotIn("film-act", keys("侧面远景弓手对决"))
 
     def test_weak_look_and_wrong_role_are_not_reusable(self):
         for wrong in ["金色火星", "一帧金色裂光", "一道微光", "右手"]:

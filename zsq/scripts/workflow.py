@@ -90,11 +90,21 @@ def plan(brief):
         from fight_library import select, personal_notes
         text = effective["request"] + "\n" + effective.get("context", "").replace("\n", " ")
         sources = select(text, routes)
-        if "fight" in routes:
+        if "fight" in routes and sources["state"] == "indexed" and sources["items"]:
             notes = personal_notes(text)
             if notes:
                 sources["personal_notes"] = notes
         result["director"] = compose(effective, routes, text, sources)
+        # Bind every selected rule to its source and to evidence in the actual deliverable.
+        for entry in sources["items"]:
+            if entry.get("required"):
+                key = entry["id"]
+                require(key not in result["checks"], "内置铁律检查不可覆盖 " + key)
+                rel = "subskills/zsq-fight/references/library/" + entry["file"]
+                if "creative" in routes and rel not in docs:
+                    docs[rel] = digest((ROOT/rel).read_bytes().replace(b"\r\n", b"\n"))
+                result["checks"][key] = dict(rule=entry["title"]+"。对照终稿原句说明落实方式或与用户明确约束的取舍",
+                                             status="pending", file="",quote="",result="")
         scene = result["director"].get("scene_plan")
         if scene and brief["stage"] in {"board", "prompt"} and scene["shots"][0]["span"]:
             require(timed, "已有剧本时间，请在 timelines 和 seconds 中登记正文与时长")
@@ -109,6 +119,17 @@ def plan(brief):
         require(brief["submission"] in brief["files"], "submission 须为 files 中的终稿")
         require(not timed or brief["submission"] == timed[-1], "submission 应为最后一份时间线")
     from combat_release import prepare
+    from film_rules import constraints
+    from fight_library import DIRECTOR_SHA256, director_data
+    cast = constraints(effective["request"]+"\n"+effective.get("context",""), routes, brief["stage"])
+    if cast and ("creative" in routes or brief["stage"]=="generate"):
+        result["casting"] = cast
+        result["film_source"] = DIRECTOR_SHA256
+        if brief["stage"]=="generate":
+            selected = {"rule-"+str(n) for n in cast["rules"]}
+            result["cast_rules"] = [r for r in director_data()["rows"] if r["id"] in selected]
+            for entry in result["cast_rules"]:
+                result["checks"][entry["id"]] = dict(rule=entry["title"], status="pending",file="",quote="",result="")
     combat = prepare(brief, result)
     if combat:
         result["combat"] = combat
@@ -167,8 +188,22 @@ def release_check(brief, expected, folder, payload=None):
         require(isinstance(payload, dict) and payload.get("prompt") == text,
                 "请求体 prompt 与审定终稿不一致")
     spec = expected.get("combat") or prepare(brief, expected, text)
-    if not spec:
+    from film_rules import constraints, inspect_cast
+    from fight_library import director_data
+    cast = expected.get("casting", {})
+    if brief["stage"] == "generate" and not (spec or {}).get("only"):
+        # A retry may not name the scene. Inspect the actual outgoing prompt too.
+        from film_rules import positive_body
+        actual = constraints(brief["request"]+"\n"+brief.get("context","")+"\n"+positive_body(text), expected["routes"], "generate")
+        if actual and (not cast or (cast["mode"]=="single" and actual["mode"]!="single")):
+            cast = actual
+    if not spec and not cast:
         return None
+    if cast:
+        if brief["stage"] == "generate":
+            director_data()
+        errors = inspect_cast(cast, text)
+        require(not errors, " / ".join(errors))
     if brief["stage"] == "generate" and len(brief["files"]) > 1:
         require(brief.get("submission") or Path(name).name in ("send.txt", "prompt.txt"),
                 "多文件生成请用 submission 指定实际投词")
@@ -177,7 +212,7 @@ def release_check(brief, expected, folder, payload=None):
     problems = inspect(spec, text)
     require(not problems, " / ".join(problems))
     return dict(file=name, prompt_sha256=digest(text.encode()), brief_sha256=expected["brief_sha256"],
-                rules_sha256=digest(json.dumps(spec, sort_keys=True).encode()))
+                rules_sha256=digest(json.dumps([spec, cast, expected.get("film_source")], sort_keys=True).encode()))
 
 
 def preflight(brief, folder, payload):
@@ -201,7 +236,7 @@ def submit_checked(brief, folder, payload, receipt, send):
 def snapshot(brief, record, folder, protected=()):
     """Start a fresh, pending review for one immutable set of deliverables."""
     fresh = plan(brief)
-    for key in ("brief_sha256", "intake", "guides", "version", "routes", "creative", "director", "combat"):
+    for key in ("brief_sha256", "intake", "guides", "version", "routes", "creative", "director", "combat", "casting", "film_source", "cast_rules"):
         require(record.get(key) == fresh.get(key), "计划已变化，须重新规划")
     require(not fresh["intake"]["questions"], "先完成 grilling 未决项并重做 plan")
     if "tempo" in fresh["checks"]:
@@ -221,7 +256,7 @@ def snapshot(brief, record, folder, protected=()):
 def verify(brief, record, folder, protected=()):
     expected = plan(brief)
     problems, texts, results, citations = [], {}, set(), set()
-    for key in ("version", "intake", "brief_sha256", "routes", "guides", "creative", "director", "combat"):
+    for key in ("version", "intake", "brief_sha256", "routes", "guides", "creative", "director", "combat", "casting", "film_source", "cast_rules"):
         if record.get(key) != expected.get(key):
             problems.append(key + " 与需求或本地指南不一致，请重新规划")
     actual = record.get("checks")
@@ -257,6 +292,12 @@ def verify(brief, record, folder, protected=()):
             require(result.strip() not in results, "重复使用同一结论")
             path = local(folder, item.get("file"))
             require(path not in protected and not path.is_relative_to(ROOT), "需求、记录和技能本身不能作执行证据")
+            if spec["rule"].startswith("铁律") and key.startswith("rule-"):
+                final_name = brief.get("submission") or (brief.get("timelines") or brief["files"])[-1 if brief.get("timelines") else 0]
+                require(path == local(folder, final_name), "铁律证据必须来自实际终稿")
+                if key in ("rule-37","rule-40"):
+                    from film_rules import positive_body
+                    require(quote.strip() in positive_body(read_text(path)), "铁律须引用正向动作正文")
             if path not in texts:
                 texts[path] = read_text(path)
             require(quote.strip() in texts[path], "证据原文不存在或已变化")
@@ -266,16 +307,19 @@ def verify(brief, record, folder, protected=()):
             problems.append(f"{key}: {exc}")
     if len(actual) > 2 and len(citations) == 1 and len(results) == len(actual):
         problems.append("所有检查共用同一处引文，请按项引用实际依据")
+    active = expected.get("creative") or expected.get("director",{}).get("sources",{})
+    if active.get("state") == "local-guides":
+        problems.append(active.get("note","内置资料不可用，无法核对版本"))
     if "director" in expected:
         from fight_review import inspect
         problems.extend(inspect(brief, expected, record, folder))
     if "studio" in brief:
         from scene_studio import validate_delivery
         problems.extend(validate_delivery(brief, expected, folder))
-    if "combat" in expected or brief["stage"] == "generate":
+    if "combat" in expected or "casting" in expected or brief["stage"] == "generate":
         try:
             name = brief.get("submission") or brief["files"][0]
-            if "combat" in expected or Path(name).suffix.lower() in {".txt", ".md"}:
+            if "combat" in expected or "casting" in expected or Path(name).suffix.lower() in {".txt", ".md"}:
                 receipt = release_check(brief, expected, folder)
                 if brief["stage"] == "generate" and receipt:
                     submitted = record.get("submitted")
@@ -292,7 +336,7 @@ def verify(brief, record, folder, protected=()):
 def restore(brief, record):
     """Restore plan fields without certifying any work or reusing a stale plan."""
     fresh = plan(brief)
-    for key in ("brief_sha256", "intake", "guides", "version", "creative", "director", "combat"):
+    for key in ("brief_sha256", "intake", "guides", "version", "creative", "director", "combat", "casting", "film_source", "cast_rules"):
         require(record.get(key) == fresh.get(key), "需求或指南变动，请另建记录")
     if "sha256" in record:
         fresh["sha256"] = record["sha256"]

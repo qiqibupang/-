@@ -99,7 +99,7 @@ def prepare(brief, plan, body=""):
                 continue
             result["shots"].append(dict(span=span, cue=cue[:90],
                 film="写出兵器带出的形色、实触、对手失位与现场反应，换向即收" if result["weapon"] else "来力落点改变重心，带出环境或衣物惯性",
-                hui="同肩锁敌，地标反向滑过，脚步改变距离" if shoulder else "固定画框内交代双方位移" if result["fixed"] else "动作带动视点，下一段继承落点",
+                camera="同肩锁敌，地标反向滑过，脚步改变距离" if shoulder else "固定画框内交代双方位移" if result["fixed"] else "动作带动视点，下一段继承落点",
                 anime="让上一招的破绽立刻引出还击" if result["duel"] else "每拍封掉一条退路，受方仍有可见反应",
                 hits=[i+1 for i, f in enumerate(result["frames"]) if f["span"] == span]))
     return result
@@ -247,7 +247,7 @@ def inspect(spec, text):
     if not spec:
         return []
     errors = check_frames(spec, text)
-    if not re.search(TOUCH+"|"+ATTACK+"|"+REPLY+"|战斗|交手|交锋|打斗|施法|落雷|雷击|打击|对峙|逼近|对决|攻防|对打", clean(text)) and spec.get("generation"):
+    if not re.search(TOUCH+"|"+ATTACK+"|"+REPLY+"|战斗|交手|交锋|打斗|施法|结印|蓄力|对轰|开大|落雷|雷击|打击|对峙|逼近|对决|攻防|对打", clean(text)) and spec.get("generation"):
         errors.append("实际投词缺战斗动作")
     if spec["only"]:
         return errors
@@ -261,20 +261,20 @@ def inspect(spec, text):
     action = body[third.start():] if third else body
     if spec["shoulder"]:
         if spec["side"] and not re.search(spec["side"]+r"(?:肩|后)", action):
-            errors.append("会风：未保留约定肩侧")
+            errors.append("运镜：未保留约定肩侧")
         if not third or not re.search(r"(?:左|右)(?:斜)?(?:后|肩)|肩外|肩侧|背影.{0,8}(?:左|右)", body):
-            errors.append("会风：第三人称缺肩侧和前后景定位")
+            errors.append("运镜：第三人称缺肩侧和前后景定位")
         if not spec["fixed"] and not re.search(r"跟拍|跟随|跟进|跟着|随.{0,7}(?:移动|后退|腰|平移)|跟.{0,5}腰", action):
-            errors.append("会风：缺跟随对象或位移")
+            errors.append("运镜：缺跟随对象或位移")
         if spec["continuous"] and (re.search(r"换肩|换到|越轴|绕到身前|绕到正面|反打镜头", action) or
                 (re.search("右后|右肩后", action) and re.search("左后方|左肩后", action))):
-            errors.append("会风：交战中跳轴换肩")
+            errors.append("运镜：交战中跳轴换肩")
     if spec["continuous"] and re.search("切到反打|换机位|切到特写|硬切|跳切|反切|切成特写|切侧拍|切镜至", action):
-        errors.append("会风：连续段插入剪切")
+        errors.append("运镜：连续段插入剪切")
     if spec["front"]:
         seq = re.search(r"(?:正前方|正面|中轴).{0,220}第一闪(.{1,68}?)第二闪(.{1,68}?)第三闪(.{1,130}?)(?:力劈华山|当头劈|当头砸|垂直劈)", body, re.S)
         if not seq or not approach(seq.groups()) or re.search("原地不动|仍在原地|仍然原地|还是原地|侧面入|侧方冲|横移|绕后|左右横跳|斜冲|侧翼|侧面现身", body[:seq.end()]):
-            errors.append("会风：须正面三次独立落位后当头劈")
+            errors.append("运镜：须正面三次独立落位后当头劈")
     if spec["weapon"]:
         if not re.search(r"(?:换向|收招|回手|收势|回刀|停刃|转向|反向|转腕|收剑).{0,12}(?:收|灭|消|散|熄|止|敛|隐)", body):
             errors.append("电影：武器换向后特效没有收灭")

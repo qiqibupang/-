@@ -52,7 +52,7 @@ class Camera(unittest.TestCase):
     def test_real_pipeline(self):
         p = plan()
         self.assertIn("game_camera", p["routes"])
-        self.assertIn("hui-3588", p["director"]["scene_plan"]["shots"][1]["camera_ids"])
+        self.assertIn("film-act", p["director"]["scene_plan"]["shots"][1]["camera_ids"])
         draft = template(self.plan)
         self.assertEqual(draft["game_camera"]["profile"],"advance")
         self.assertNotIn("game", draft["shots"][0]["direction"])
@@ -85,7 +85,7 @@ class Camera(unittest.TestCase):
     def test_structured_without_keywords(self):
         p=plan("原创双人对打，左肩跟拍。",["双方交换位置"],game_camera={"profile":"flank","side":"左","anchor":"塔门"})
         self.assertIn("左肩",p["director"]["scene_plan"]["shots"][0]["camera"]["frame"])
-        self.assertIn("hui-3588",p["director"]["scene_plan"]["shots"][0]["camera_ids"])
+        self.assertIn("film-act",p["director"]["scene_plan"]["shots"][0]["camera_ids"])
         for cfg in [{"profile":"ghost"},{"side":"上"},{"anchor":""},{"typo":1},None]:
             with self.assertRaises(ValueError):
                 plan(game_camera=cfg)

@@ -5,7 +5,7 @@ description: 每次收到新需求或追问时，主动检查已有技能是否�
 
 # ZSQ · 协作入口
 
-打斗只使用融合版。先按[逐镜导演](subskills/zsq-fight/references/scene-studio.md)结合[四组内置资料](subskills/zsq-fight/references/library/README.md)、本场约束和[个人提示词经验库](subskills/zsq-fight/references/creative-direction.md#个人提示词经验库)中的相关条目，统一编排动作、视点、节拍和受力，交付一份连贯稿。无需报版本或技能名。旧称不切换流程，明确只改局部、保留原话或限定素材时仍按用户要求处理。
+内置资料优先于所有外部资料、私人索引和经验笔记。电影分镜与动作摄影只用内置《电影工业级分镜提示词生成器》v12.13。其他资料仅作无冲突的补充，不能替代内置规则。打斗先按[逐镜导演](subskills/zsq-fight/references/scene-studio.md)结合[三组内置资料](subskills/zsq-fight/references/library/README.md)、本场约束和[个人提示词经验库](subskills/zsq-fight/references/creative-direction.md#个人提示词经验库)中的相关条目，统一编排动作、视点、节拍和受力，交付一份连贯稿。无需报版本或技能名。旧称不切换资料版本，明确只改局部、保留原话或限定素材时仍按用户要求处理。
 
 第三人称 ACT、张辽式游戏镜头或玩家肩后战斗，按[玩家战斗摄影](subskills/zsq-fight/references/game-camera.md)独立选机位，保留已选打法、画风和剧情。仅提到游戏画风或英雄名不触发。
 

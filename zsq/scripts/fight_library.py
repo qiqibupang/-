@@ -13,14 +13,15 @@ from zipfile import ZipFile
 
 from impact_design import OFF, BUTT, BRACE, CLASH, WAVE
 from director_core import director_methods, section
-from fight_sources import film_sections, link_cases, markdown_sections
+from film_rules import catalog, references
+from fight_sources import film_methods, film_sections, link_cases, markdown_sections
 
 DEFAULT_HOME = Path.home()/'.codex/zsq-library/fight-v1'
 HOME = Path(os.environ.get('ZSQ_FIGHT_LIBRARY') or DEFAULT_HOME)
 BUNDLE = Path(__file__).resolve().parents[1]/'subskills/zsq-fight/references/library'
-BUNDLED = dict(film='film', hui='hui.md', impact='impact', anime='anime')
-BUNDLE_SHA256 = '02dd6bc6a92c16186078b92cdea9edc7cff1b3ea9d0aa1f1fc297d9eed0fe41c'
-FILES = {'film': '电影工业级分镜提示词生成器skill_v12.13.docx', 'hui': '会风.md',
+BUNDLED = dict(film='film', impact='impact', anime='anime')
+BUNDLE_SHA256 = '112a062ae428d9c8316c4709fa5a43cd922abd7c3a143c4dfc3c15b1ccb44bdc'
+FILES = {'film': '电影工业级分镜提示词生成器skill_v12.13.docx',
          'impact': '冲击帧优化器1.0(900款冲击帧).zip', 'anime': '日漫高燃打斗skill（冲击帧大招）.zip'}
 
 
@@ -32,9 +33,6 @@ def extract(root):
     texts = {}
     for source, name in FILES.items():
         p = root/name
-        if source == 'hui':
-            texts[source] = p.read_text(encoding='utf-8-sig').splitlines()
-            continue
         with ZipFile(p) as z:
             if sum(e.file_size for e in z.infolist()) > 64*1024**2:
                 raise ValueError('资料包过大')
@@ -93,8 +91,6 @@ BUNDLE_FILES = (
 
 
 def source_files(path):
-    if path.name == 'hui.md':
-        return [path]
     return [path.parent / name for name in BUNDLE_FILES if name.startswith(path.name + '/')]
 
 
@@ -131,31 +127,30 @@ def film_paragraphs():
                 box.clear()
 
 
-DIRECTOR_SHA256 = "2b898e73bb228a0365c6c8ba5b441ad7897894011c928b2427ba88ed02fd9839"
+DIRECTOR_SHA256 = "9f5baec4b7ad401ae9f83e7cf0eb7a8f302544399588495c96c5591fc221d22c"
 
 
 def director_data():
-    """Verify and read just the two common archives, without building a fight index."""
-    sources = {k: bundle_digest(BUNDLE/BUNDLED[k]) for k in ("film", "hui")}
+    """Read only the v12.13 director material without indexing combat assets."""
+    sources = {"film": bundle_digest(BUNDLE/BUNDLED["film"])}
     if source_id(sources) != DIRECTOR_SHA256:
         raise ValueError("公共导演资料校验失败")
-    texts = {"film": list(film_paragraphs()),
-             "hui": (BUNDLE/BUNDLED["hui"]).read_text(encoding="utf-8-sig").splitlines()}
+    texts = {"film": list(film_paragraphs())}
     rows = []
     def add(group, key, doc, i, end, title):
         if group == "method":
             rows.append(dict(id=key, group=group, doc=doc, line=i+1, end=end, title=title,
                              text="\n".join(texts[doc][i:end]).strip()))
-    markdown_sections(texts, add)
+    film_methods(texts["film"], add, shared_only=True)
+    rows.extend(catalog(source_files(BUNDLE/'film')))
     return dict(version=2, rows=rows, texts=texts, archive="director")
 
 
 def bundled_data():
     sources = {k: bundle_digest(BUNDLE/name) for k, name in BUNDLED.items()}
     if source_id(sources) != BUNDLE_SHA256:
-        raise ValueError('内置知识库不完整或内容已变，请核对四组资料和版本')
-    texts = {'film': list(film_paragraphs()),
-             'hui': (BUNDLE/BUNDLED['hui']).read_text(encoding='utf-8-sig').splitlines()}
+        raise ValueError('内置知识库不完整或内容已变，请核对三组资料和版本')
+    texts = {'film': list(film_paragraphs())}
     for key in ('impact', 'anime'):
         for path in source_files(BUNDLE/BUNDLED[key]):
             if path.suffix != '.md':
@@ -163,7 +158,11 @@ def bundled_data():
             # Keep the upstream section ID without registering extra SKILL.md entries.
             stem = 'SKILL' if path.name == 'SKILL.source.md' else path.stem
             texts[key+'/'+stem] = path.read_text(encoding='utf-8-sig').splitlines()
-    return dict(index_texts(texts, sources), archive='bundled')
+    db = dict(index_texts(texts, sources), archive='bundled')
+    extra = catalog(source_files(BUNDLE/'film'))
+    db['rows'].extend(extra)
+    db['stats'].update(r['group'] for r in extra)
+    return db
 
 
 def source_id(sources):
@@ -176,6 +175,7 @@ def index_texts(texts, sources):
         body = '\n'.join(texts[doc][i:end]).strip()
         rows.append(dict(id=key, group=group, doc=doc, line=i+1, end=end, title=title, text=body))
         return rows[-1]
+    film_methods(texts['film'], add)
     film_sections(texts['film'], add)
     link_cases(rows)
     markdown_sections(texts, add)
@@ -208,15 +208,9 @@ def build(source):
     return data['stats']
 
 
-def use_bundle():
-    # Keep an explicitly selected private library isolated, including missing/old indexes.
-    return HOME == DEFAULT_HOME and not (HOME/'index.json').exists() and BUNDLE.is_dir()
-
-
 def data():
-    if use_bundle():
-        return bundled_data()
-    return json.loads((HOME/'index.json').read_text(encoding='utf8'))
+    """Always use the verified built-in edition. Private archives are maintenance-only."""
+    return bundled_data()
 
 
 def archive(db):
@@ -234,7 +228,11 @@ def rank(rows, query, group, limit=3, exclude=()):
     words = set(re.findall(r'[a-zA-Z0-9]+|[\u4e00-\u9fff]', query))
     pairs = set(re.findall(r'(?=([\u4e00-\u9fff]{2}))', query))
     def score(r):
-        title, body = r['title'], r['text'][:260]
+        title = r['title']
+        body = r['text'] if group in ('section', 'rule') else r['text'][:260]
+        if group in ('rule','section') and (query in (r['id'],title) or
+                (group == 'rule' and query == title.split()[0])):
+            return 10000
         name = re.split(r'[·【]', title.split('】')[0])[-1]
         exact = 100 if (len(name) >= 2 and name in query) or r['id'] in query else 0
         single = sum(3*(k in title)+(k in body) for k in words)
@@ -351,7 +349,7 @@ def choose(rows, text, routes, texts=None):
     if "creative" in routes:
         include("film-6066")
         if not fixed and ("game_camera" in routes or re.search(ACT, query, re.I)):
-            include("hui-3588")
+            include("film-act")
         if hit(KITE + "|对攻|追击|格挡|破锁|攻防|逼近|追兵|反击|交锋"):
             include("TD")
     for kind, _ in weapons:
@@ -411,10 +409,14 @@ def choose(rows, text, routes, texts=None):
         take('ending', '收束')
     take('curve', '攻防转换' if 'multi' in routes else '单挑')
     take('rhythm', '连击' if 'fast' in routes else '蓄力 爆发', 2)
-    method('hui', '动线预规划|跨镜头连贯性' if 'multi' in routes or hit('固定机位|固定镜头') else '机位被动|运镜舒适度')
-    if not fixed and hit('反击|横扫|贴身|突刺|迎击|快打|追击|下劈|冲刺'):
-        method('hui', '追赶机位')
-        method('hui', '机位被动')
+    if fixed or 'multi' in routes:
+        method('film', '动线预规划|跨镜头连贯性')
+    if not fixed:
+        include('film-camera-rule')
+        if hit('反击|横扫|贴身|突刺|迎击|快打|追击|下劈|冲刺|命中|重击|碰撞|对轰'):
+            include('film-recoil')
+        else:
+            method('film', '运镜舒适度')
     method('anime/principles', '三阶升级|唯一性' if 'finisher' in routes else '超载|容量上限|环境反馈|动画力学')
     choices = [('TA', not fixed and hit('一镜到底|长镜穿越')), ('TB', 'finisher' in routes or hit('高燃|升级')),
                ('TC', hit('拆条|分段生成|多段生成')), ('TD', 'multi' in routes or hit('攻防|连击|对打')),
@@ -455,27 +457,17 @@ def personal_notes(text):
 
 
 def select(text, routes):
-    if not use_bundle() and not (HOME/'index.json').exists():
-        return dict(state='local-guides', items=[], note='所选知识库不可用，按创作指南原创并注明未调库')
+    shared = "direction" in routes and "creative" not in routes and "impact_only" not in routes
     try:
-        shared = "direction" in routes and "creative" not in routes and "impact_only" not in routes
-        db = director_data() if shared and use_bundle() else data()
+        db = director_data() if shared else data()
     except (OSError, ValueError):
-        if use_bundle():
-            return dict(state="local-guides", items=[], note="内置知识库校验失败，请检查安装完整性")
-        return dict(state="local-guides", items=[], note="私有索引不可读，按原创方法工作，检查本地原件后重新 build")
-    if not isinstance(db, dict) or not isinstance(db.get('rows'), list):
-        return dict(state="local-guides", items=[], note="私有索引结构异常，请先核实原件并重新 build")
-    if db.get('version') != 2:
-        return dict(state='local-guides', items=[], note='旧索引未使用，可执行 fight_library.py rebuild 迁移')
+        return dict(state="local-guides", items=[], note="内置知识库校验失败，未调库，请检查安装完整性")
     items = choose(db['rows'], text, routes, db.get('texts'))
-    if use_bundle():
-        digest = DIRECTOR_SHA256 if shared else BUNDLE_SHA256
-    else:
-        digest = fingerprint(HOME/'index.json')
+    items += references(db['rows'], text, routes)
+    digest = DIRECTOR_SHA256 if shared else BUNDLE_SHA256
     return dict(state='indexed', library=digest, items=[
         {**{k:v for k,v in row.items() if k!='text'}, 'chars':len(row['text']),
-         'excerpt':row['text'][:420]} for row in items])
+         'excerpt':row['text'] if row['id'] in ('rule-37','rule-40') else row['text'][:420]} for row in items])
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -484,36 +476,27 @@ def main():
     ap.add_argument('--group')
     ap.add_argument('--limit',type=int,default=6)
     ap.add_argument('--doc')
-    ap.add_argument('--bundled', action='store_true', help='只读内置知识库，忽略本机索引')
+    ap.add_argument('--bundled', action='store_true', help='查询默认只读内置知识库，保留此选项以兼容已有命令')
     a=ap.parse_args()
     if a.bundled and a.action in ('build', 'rebuild'):
         ap.error('内置知识库只读，build 和 rebuild 仅用于个人库')
     if a.action=='build':
         if not a.value:
-            ap.error("请指定四份原件目录")
+            ap.error("请指定三份原件目录")
         print(build(Path(a.value)))
         return
     if a.action == 'rebuild' and not (HOME/'index.json').is_file():
         ap.error('未安装个人库，无需为内置库执行 rebuild')
-    if not (a.bundled or use_bundle() or (HOME/'index.json').is_file()):
-        ap.error('未找到所选资料库，可用 --bundled 读取内置资料')
     try:
-        if a.action == "show" and (a.bundled or use_bundle()) and (a.value or "").startswith(("dir-", "hui-")):
-            db = director_data()
-        else:
-            db = bundled_data() if a.bundled else data()
+        if a.action == 'rebuild':
+            db = json.loads((HOME/'index.json').read_text(encoding='utf8'))
+            print(build(archive(db)))
+            return
+        db = director_data() if a.action == "show" and (a.value or "").startswith("dir-") else data()
     except (OSError, ValueError) as exc:
         ap.error(str(exc))
-    if a.action=='rebuild':
-        print(build(archive(db)))
-        return
     if a.action=='status':
-        if db.get('version')!=2:
-            ap.error('旧索引，请先执行 rebuild')
-        bundled = db.get('archive') == 'bundled'
-        if not bundled and extract(archive(db)) != {k:v for k,v in db.items() if k!='archive'}:
-            raise ValueError('索引与原件不一致')
-        print('OK', 'bundled' if bundled else 'private', dict(db['stats']), len(db['texts']), 'documents')
+        print('OK bundled', dict(db['stats']), len(db['texts']), 'documents')
     if a.action=='find':
         found=0
         for doc,lines in db['texts'].items():
@@ -524,15 +507,16 @@ def main():
                     found+=1
                     if found>=a.limit: return
     if a.action=='search':
+        pool = [r for r in db['rows'] if not a.doc or r['doc']==a.doc]
         for g in ([a.group] if a.group else db['stats']):
-            for r in rank(db['rows'],a.value,g,a.limit):
+            for r in rank(pool,a.value,g,a.limit):
                 print(g,r['id'],r['title'],r['text'][:100])
     if a.action=='show':
         r=next((x for x in db['rows'] if x['id']==a.value),None)
         if not r and a.value and a.value.startswith("dir-"):
             r = section(db["texts"]["film"], a.value[4:])
         if not r: ap.error('unknown id')
-        print(r['doc'],r['line'],r['text'])
+        print(r.get('file',r['doc']),r['line'],r['text'])
         if r.get('related'):
             print('关联条目（show ID）')
             for linked in db['rows']:

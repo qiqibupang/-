@@ -109,7 +109,7 @@ def direct(brief, scene, fx, gallery, routes):
                           movement=move, timing="出招沿力向微推，实触只锁定相对构图，顺余势微回弹；连续位移不断")
             camera.pop("reference", None)
             camera.pop("tracking", None)
-            shot["camera_ids"] = [key for key in ("hui-3588", "hui-1865") if key in available]
+            shot["camera_ids"] = [key for key in ("film-act", "film-recoil") if key in available]
         if mobile:
             staging += "；后脚先撤，前脚跟上，凭近远物相对位移辨出两人距离"
         accents = [a for a in fx.get("accents", []) if a["shot"] == index]

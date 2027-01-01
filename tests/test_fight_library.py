@@ -45,7 +45,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(library.choose(rows, '徒手快打，不要特效', ['fast','vfx']), [])
 
     def test_exclude_and_specialized_routes(self):
-        rows = [sample('method', '情绪关系映射', doc='hui'), sample('impact','刀刃裂纹'),
+        rows = [sample('method', '情绪关系映射', doc='film'), sample('impact','刀刃裂纹'),
                 sample('move','双刀出鞘'),sample('move','双刀龙影'),sample('template','TD')]
         local = library.choose(rows, '只加双刀冲击帧', ['impact_only','multi'])
         self.assertEqual([r['group'] for r in local], ['impact'])
@@ -61,11 +61,11 @@ class SourceTests(unittest.TestCase):
 
     def test_legacy_index_preserved(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(library,'HOME',Path(directory)):
-            self.assertEqual(library.select('长枪',[])['state'],'local-guides')
+            self.assertEqual(library.select('长枪',[])['state'],'indexed')
             path = Path(directory)/'index.json'
             data = dict(rows=[],archive='../wrong',sources={})
             path.write_text(json.dumps(data),encoding='utf8')
-            self.assertIn('rebuild',library.select('长枪',[])['note'])
+            self.assertEqual(library.select('长枪',[])['library'],library.BUNDLE_SHA256)
             with self.assertRaises(ValueError):
                 library.archive(data)
             self.assertEqual(json.loads(path.read_text(encoding='utf8')),data)
